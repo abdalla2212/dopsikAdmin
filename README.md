@@ -1,36 +1,127 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Dopsik Admin Dashboard
+
+Admin Dashboard for managing Dopsik website content.
+
+## Tech Stack
+
+- **Next.js 16** - React framework
+- **TypeScript** - Type safety
+- **Tailwind CSS** - Styling
+- **Zustand** - State management
+- **React Hook Form** - Form handling
+- **Zod** - Schema validation
+- **Axios** - HTTP client
+
+## Project Structure
+
+```
+admin/
+├── src/
+│   ├── app/              # Next.js App Router
+│   │   ├── login/        # Login page
+│   │   ├── dashboard/    # Dashboard pages
+│   │   └── layout.tsx    # Root layout
+│   ├── components/       # React components
+│   └── lib/              # Utilities and services
+│       ├── api.ts        # API client configuration
+│       ├── auth.ts       # Authentication service
+│       ├── auth-store.ts # Auth state management
+│       └── utils.ts      # Helper functions
+├── public/               # Static assets
+└── package.json
+```
 
 ## Getting Started
 
-First, run the development server:
+### Prerequisites
 
+- Node.js 18+ 
+- Backend API running on `http://localhost:5000`
+
+### Installation
+
+1. Install dependencies:
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+2. Create `.env.local` file:
+```bash
+cp .env.example .env.local
+```
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+3. Update `.env.local` with your API URL:
+```
+NEXT_PUBLIC_API_URL=http://localhost:5000
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+4. Run the development server:
+```bash
+npm run dev
+```
 
-## Learn More
+The admin dashboard will be available at `http://localhost:3001`
 
-To learn more about Next.js, take a look at the following resources:
+## Features
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+- ✅ JWT Authentication
+- ✅ Role-based access control
+- ✅ Protected routes
+- ✅ API integration with backend
+- ✅ Responsive design
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Authentication
 
-## Deploy on Vercel
+The admin dashboard uses JWT tokens for authentication. Tokens are stored in localStorage and automatically included in API requests.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+### Login
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Navigate to `/login` and use your admin credentials.
+
+### Protected Routes
+
+All dashboard routes are protected and require authentication. Unauthenticated users are redirected to `/login`.
+
+## API Integration
+
+The dashboard connects to the backend API at `NEXT_PUBLIC_API_URL`. Make sure:
+
+1. Backend CORS is configured to allow requests from `http://localhost:3001`
+2. Backend is running and accessible
+3. API endpoints match the expected structure
+
+## Development
+
+### Adding New Pages
+
+1. Create a new folder in `src/app/`
+2. Add `page.tsx` for the page component
+3. Add `layout.tsx` if you need a custom layout
+
+### Adding API Calls
+
+1. Use the `api` client from `@/lib/api`
+2. Add service functions in `@/lib/` if needed
+3. Use React Query for data fetching (optional)
+
+## Deployment
+
+### Environment Variables
+
+Set the following environment variables in your deployment platform:
+
+- `NEXT_PUBLIC_API_URL` - Backend API URL
+- `ADMIN_URL` - Admin dashboard URL (for CORS)
+
+### Build
+
+```bash
+npm run build
+npm start
+```
+
+## Notes
+
+- The admin dashboard runs on port 3001 by default (to avoid conflict with frontend on 3000)
+- Make sure backend CORS allows requests from the admin dashboard URL
+- Authentication state is persisted in localStorage

@@ -1,0 +1,165 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import Image from 'next/image';
+import { storiesService, servicesService } from '@/lib/api-services';
+import { Plus, Edit, Trash2 } from 'lucide-react';
+import Link from 'next/link';
+
+interface Story {
+  _id: string;
+  type: string;
+  mediaUrl: string;
+  thumbnail?: string;
+  serviceId: string;
+  title?: string;
+  description?: string;
+  isActive: boolean;
+  order: number;
+}
+
+interface Service {
+  _id: string;
+  title: string;
+  [key: string]: unknown;
+}
+
+export default function StoriesPage() {
+  const [stories, setStories] = useState<Story[]>([]);
+  const [services, setServices] = useState<Service[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    fetchData();
+  }, []);
+
+  const fetchData = async () => {
+    try {
+      setLoading(true);
+      const [storiesData, servicesData] = await Promise.all([
+        storiesService.getAll(),
+        servicesService.getAll({ limit: 1000 }),
+      ]);
+      // storiesService.getAll() returns array directly after unwrap
+      setStories(Array.isArray(storiesData) ? storiesData : []);
+      // servicesService.getAll() returns object with { data: [...], total: ... } after unwrap
+      setServices(Array.isArray(servicesData) ? servicesData : (servicesData?.data || []));
+    } catch (error) {
+      console.error('Error fetching stories:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const getServiceName = (serviceId: string) => {
+    const service = services.find((s) => s._id === serviceId);
+    return service?.title || serviceId;
+  };
+
+  const handleDelete = async (id: string) => {
+    if (!confirm('Are you sure you want to delete this story?')) return;
+    try {
+      await storiesService.delete(id);
+      fetchData();
+    } catch (error) {
+      console.error('Error deleting story:', error);
+      alert('Failed to delete story');
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex justify-between items-center">
+        <div>
+          <h1 className="text-3xl font-bold text-gray-900">Stories</h1>
+          <p className="mt-2 text-gray-600">Manage your success stories</p>
+        </div>
+        <Link
+          href="/dashboard/stories/new"
+          className="inline-flex items-center px-4 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700"
+        >
+          <Plus className="h-5 w-5 mr-2" />
+          Add Story
+        </Link>
+      </div>
+
+      <div className="bg-white shadow rounded-lg overflow-hidden">
+        {loading ? (
+          <div className="flex items-center justify-center py-12">
+            <div className="inline-block h-8 w-8 animate-spin rounded-full border-4 border-solid border-indigo-600 border-r-transparent"></div>
+          </div>
+        ) : stories.length === 0 ? (
+          <div className="text-center py-12">
+            <p className="text-gray-500">No stories found</p>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="min-w-full divide-y divide-gray-200">
+              <thead className="bg-gray-50">
+                <tr>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Media</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Title</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Service</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Type</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
+                  <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="bg-white divide-y divide-gray-200">
+                {stories.map((story) => (
+                  <tr key={story._id} className="hover:bg-gray-50">
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      {story.thumbnail ? (
+                        <div className="relative h-12 w-12">
+                          <Image
+                            src={story.thumbnail}
+                            alt={story.title || 'Story thumbnail'}
+                            fill
+                            className="object-cover rounded"
+                            unoptimized
+                          />
+                        </div>
+                      ) : (
+                        <div className="h-12 w-12 bg-gray-200 rounded flex items-center justify-center text-xs text-gray-500">
+                          {story.type}
+                        </div>
+                      )}
+                    </td>
+                    <td className="px-6 py-4">
+                      <div className="text-sm font-medium text-gray-900">{story.title || 'Untitled'}</div>
+                      {story.description && (
+                        <div className="text-sm text-gray-500 max-w-md truncate">{story.description}</div>
+                      )}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                      {getServiceName(story.serviceId)}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{story.type}</td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <span
+                        className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${
+                          story.isActive ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-800'
+                        }`}
+                      >
+                        {story.isActive ? 'Active' : 'Inactive'}
+                      </span>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                      <Link href={`/dashboard/stories/${story._id}`} className="text-indigo-600 hover:text-indigo-900 mr-4">
+                        <Edit className="h-5 w-5 inline" />
+                      </Link>
+                      <button onClick={() => handleDelete(story._id)} className="text-red-600 hover:text-red-900">
+                        <Trash2 className="h-5 w-5 inline" />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+

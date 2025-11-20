@@ -1,0 +1,252 @@
+import api from './api';
+
+// Helper to unwrap response data
+const unwrap = <T>(response: { data: { data: T } | T }): T => {
+  if (
+    response.data &&
+    typeof response.data === 'object' &&
+    'data' in response.data &&
+    !('id' in response.data) &&
+    !('_id' in response.data)
+  ) {
+    return (response.data as { data: T }).data;
+  }
+  return response.data as T;
+};
+
+// Projects API
+export const projectsService = {
+  getAll: async (params?: {
+    page?: number;
+    limit?: number;
+    sortBy?: string;
+    sortOrder?: 'asc' | 'desc';
+    search?: string;
+    category?: string;
+  }) => {
+    const response = await api.get('/projects', params ? { params } : {});
+    return unwrap(response);
+  },
+  getById: async (id: string) => {
+    const response = await api.get(`/projects/${id}`);
+    return unwrap(response);
+  },
+  getCategories: async () => {
+    const response = await api.get('/projects/categories');
+    return unwrap(response);
+  },
+  create: async (data: Record<string, unknown>) => {
+    const response = await api.post('/projects', data);
+    return unwrap(response);
+  },
+  update: async (id: string, data: Record<string, unknown>) => {
+    const response = await api.put(`/projects/${id}`, data);
+    return unwrap(response);
+  },
+  delete: async (id: string) => {
+    await api.delete(`/projects/${id}`);
+  },
+  addFeature: async (id: string, data: Record<string, unknown>) => {
+    const response = await api.post(`/projects/${id}/features`, data);
+    return unwrap(response);
+  },
+  updateFeature: async (id: string, featureIndex: number, data: Record<string, unknown>) => {
+    const response = await api.put(`/projects/${id}/features/${featureIndex}`, data);
+    return unwrap(response);
+  },
+  deleteFeature: async (id: string, featureIndex: number) => {
+    await api.delete(`/projects/${id}/features/${featureIndex}`);
+  },
+};
+
+// Clients API
+export const clientsService = {
+  getAll: async () => {
+    const response = await api.get('/clients');
+    return unwrap(response);
+  },
+  getById: async (id: string) => {
+    const response = await api.get(`/clients/${id}`);
+    return unwrap(response);
+  },
+  create: async (data: Record<string, unknown>) => {
+    const response = await api.post('/clients', data);
+    return unwrap(response);
+  },
+  update: async (id: string, data: Record<string, unknown>) => {
+    const response = await api.put(`/clients/${id}`, data);
+    return unwrap(response);
+  },
+  delete: async (id: string) => {
+    await api.delete(`/clients/${id}`);
+  },
+};
+
+// Team API
+export const teamService = {
+  getAll: async () => {
+    const response = await api.get('/team');
+    return unwrap(response);
+  },
+  getById: async (id: string) => {
+    const response = await api.get(`/team/${id}`);
+    return unwrap(response);
+  },
+  create: async (data: Record<string, unknown>) => {
+    const response = await api.post('/team', data);
+    return unwrap(response);
+  },
+  update: async (id: string, data: Record<string, unknown>) => {
+    const response = await api.put(`/team/${id}`, data);
+    return unwrap(response);
+  },
+  delete: async (id: string) => {
+    await api.delete(`/team/${id}`);
+  },
+};
+
+// Blog API
+export const blogService = {
+  getAll: async (params?: {
+    page?: number;
+    limit?: number;
+    sortBy?: string;
+    sortOrder?: 'asc' | 'desc';
+    search?: string;
+    category?: string;
+  }) => {
+    const response = await api.get('/blog', params ? { params } : {});
+    return unwrap(response);
+  },
+  getById: async (id: string) => {
+    const response = await api.get(`/blog/${id}`);
+    return unwrap(response);
+  },
+  getBySlug: async (slug: string) => {
+    const response = await api.get(`/blog/slug/${slug}`);
+    return unwrap(response);
+  },
+  getCategories: async () => {
+    const response = await api.get('/blog/categories');
+    return unwrap(response);
+  },
+  create: async (data: Record<string, unknown>) => {
+    const response = await api.post('/blog', data);
+    return unwrap(response);
+  },
+  update: async (id: string, data: Record<string, unknown>) => {
+    const response = await api.put(`/blog/${id}`, data);
+    return unwrap(response);
+  },
+  delete: async (id: string) => {
+    await api.delete(`/blog/${id}`);
+  },
+};
+
+// Services API
+export const servicesService = {
+  getAll: async (params?: {
+    page?: number;
+    limit?: number;
+    sortBy?: string;
+    sortOrder?: 'asc' | 'desc';
+    search?: string;
+    category?: string;
+  }) => {
+    const response = await api.get('/services', params ? { params } : {});
+    return unwrap(response);
+  },
+  getById: async (id: string) => {
+    const response = await api.get(`/services/${id}`);
+    return unwrap(response);
+  },
+  getCategories: async () => {
+    const response = await api.get('/services/categories');
+    return unwrap(response);
+  },
+  create: async (data: Record<string, unknown>) => {
+    const response = await api.post('/services', data);
+    return unwrap(response);
+  },
+  update: async (id: string, data: Record<string, unknown>) => {
+    const response = await api.put(`/services/${id}`, data);
+    return unwrap(response);
+  },
+  delete: async (id: string) => {
+    await api.delete(`/services/${id}`);
+  },
+};
+
+// Contact API
+export const contactService = {
+  getAll: async () => {
+    const response = await api.get('/contact');
+    return unwrap(response);
+  },
+  getById: async (id: string) => {
+    const response = await api.get(`/contact/${id}`);
+    return unwrap(response);
+  },
+  markAsRead: async (id: string) => {
+    const response = await api.put(`/contact/${id}/read`);
+    return unwrap(response);
+  },
+  delete: async (id: string) => {
+    await api.delete(`/contact/${id}`);
+  },
+};
+
+// FAQ API
+export const faqService = {
+  getAll: async () => {
+    const response = await api.get('/faq');
+    return unwrap(response);
+  },
+  getById: async (id: string) => {
+    const response = await api.get(`/faq/${id}`);
+    return unwrap(response);
+  },
+  create: async (data: Record<string, unknown>) => {
+    const response = await api.post('/faq', data);
+    return unwrap(response);
+  },
+  update: async (id: string, data: Record<string, unknown>) => {
+    const response = await api.put(`/faq/${id}`, data);
+    return unwrap(response);
+  },
+  delete: async (id: string) => {
+    await api.delete(`/faq/${id}`);
+  },
+};
+
+// Stories API
+export const storiesService = {
+  getAll: async (serviceId?: string) => {
+    const response = await api.get('/stories', { params: serviceId ? { serviceId } : {} });
+    return unwrap(response);
+  },
+  getById: async (id: string) => {
+    const response = await api.get(`/stories/${id}`);
+    return unwrap(response);
+  },
+  getGrouped: async () => {
+    const response = await api.get('/stories/grouped');
+    return unwrap(response);
+  },
+  getByService: async (serviceId: string) => {
+    const response = await api.get(`/stories/service/${serviceId}`);
+    return unwrap(response);
+  },
+  create: async (data: Record<string, unknown>) => {
+    const response = await api.post('/stories', data);
+    return unwrap(response);
+  },
+  update: async (id: string, data: Record<string, unknown>) => {
+    const response = await api.put(`/stories/${id}`, data);
+    return unwrap(response);
+  },
+  delete: async (id: string) => {
+    await api.delete(`/stories/${id}`);
+  },
+};
+
