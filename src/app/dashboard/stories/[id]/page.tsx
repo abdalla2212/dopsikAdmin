@@ -96,7 +96,7 @@ export default function StoryFormPage() {
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
           <div>
             <label className="block text-sm font-medium text-gray-700">Type *</label>
-            <select {...register('type')} className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2">
+            <select {...register('type')} className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-gray-900">
               <option value="image">Image</option>
               <option value="video">Video</option>
             </select>
@@ -104,7 +104,7 @@ export default function StoryFormPage() {
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700">Service *</label>
-            <select {...register('serviceId')} className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2">
+            <select {...register('serviceId')} className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-gray-900">
               <option value="">Select a service</option>
               {services.map((service) => (
                 <option key={service._id} value={service._id}>
@@ -116,24 +116,24 @@ export default function StoryFormPage() {
           </div>
           <div className="sm:col-span-2">
             <label className="block text-sm font-medium text-gray-700">Media URL *</label>
-            <input {...register('mediaUrl')} type="url" className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2" />
+            <input {...register('mediaUrl')} type="url" className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-gray-900" />
             {errors.mediaUrl && <p className="mt-1 text-sm text-red-600">{errors.mediaUrl.message}</p>}
           </div>
           <div className="sm:col-span-2">
             <label className="block text-sm font-medium text-gray-700">Thumbnail URL</label>
-            <input {...register('thumbnail')} type="url" className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2" />
+            <input {...register('thumbnail')} type="url" className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-gray-900" />
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700">Title</label>
-            <input {...register('title')} className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2" />
+            <input {...register('title')} className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-gray-900" />
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700">Order</label>
-            <input {...register('order', { valueAsNumber: true })} type="number" className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2" />
+            <input {...register('order', { valueAsNumber: true })} type="number" className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-gray-900" />
           </div>
           <div className="sm:col-span-2">
             <label className="block text-sm font-medium text-gray-700">Description</label>
-            <textarea {...register('description')} rows={3} className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2" />
+            <textarea {...register('description')} rows={3} className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-gray-900" />
           </div>
           <div className="flex items-center">
             <input {...register('isActive')} type="checkbox" className="h-4 w-4 text-indigo-600" />

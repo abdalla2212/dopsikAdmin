@@ -7,17 +7,12 @@ import { Plus, Edit, Trash2, Search } from 'lucide-react';
 import Link from 'next/link';
 
 interface Project {
-  _id: string;
+  _id?: string;
+  id: string;
   name: string;
   category: string;
   image: string;
-  description: string;
-  client: string;
-  service: string;
-  date: string;
   country: string;
-  isPublished: boolean;
-  order: number;
 }
 
 export default function ProjectsPage() {
@@ -33,6 +28,15 @@ export default function ProjectsPage() {
     fetchProjects();
   }, [page, searchTerm]);
 
+  // Refresh when page becomes visible (after navigation)
+  useEffect(() => {
+    const handleFocus = () => {
+      fetchProjects();
+    };
+    window.addEventListener('focus', handleFocus);
+    return () => window.removeEventListener('focus', handleFocus);
+  }, []);
+
   const fetchProjects = async () => {
     try {
       setLoading(true);
@@ -41,8 +45,17 @@ export default function ProjectsPage() {
         limit,
         search: searchTerm || undefined,
       });
-      setProjects(response.data || []);
-      setTotal(response.total || 0);
+      console.log('Projects response:', response);
+      // Handle both array response and paginated response
+      if (Array.isArray(response)) {
+        setProjects(response);
+        setTotal(response.length);
+        console.log('Projects set (array):', response);
+      } else {
+        setProjects(response.data || []);
+        setTotal(response.total || 0);
+        console.log('Projects set (object):', response.data || []);
+      }
     } catch (error) {
       console.error('Error fetching projects:', error);
     } finally {
@@ -91,7 +104,7 @@ export default function ProjectsPage() {
                 setSearchTerm(e.target.value);
                 setPage(1);
               }}
-              className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-md focus:ring-indigo-500 focus:border-indigo-500"
+              className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-md focus:ring-indigo-500 focus:border-indigo-500 text-gray-900"
             />
           </div>
         </div>
@@ -120,13 +133,7 @@ export default function ProjectsPage() {
                       Category
                     </th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Client
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Published
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Order
+                      Country
                     </th>
                     <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
                       Actions
@@ -134,54 +141,43 @@ export default function ProjectsPage() {
                   </tr>
                 </thead>
                 <tbody className="bg-white divide-y divide-gray-200">
-                  {projects.map((project) => (
-                    <tr key={project._id} className="hover:bg-gray-50">
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <img
-                          src={project.image}
-                          alt={project.name}
-                          className="h-12 w-12 object-cover rounded"
-                        />
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="text-sm font-medium text-gray-900">{project.name}</div>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="text-sm text-gray-500">{project.category}</div>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="text-sm text-gray-500">{project.client}</div>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <span
-                          className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${
-                            project.isPublished
-                              ? 'bg-green-100 text-green-800'
-                              : 'bg-gray-100 text-gray-800'
-                          }`}
-                        >
-                          {project.isPublished ? 'Published' : 'Draft'}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                        {project.order}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                        <Link
-                          href={`/dashboard/projects/${project._id}`}
-                          className="text-indigo-600 hover:text-indigo-900 mr-4"
-                        >
-                          <Edit className="h-5 w-5 inline" />
-                        </Link>
-                        <button
-                          onClick={() => handleDelete(project._id)}
-                          className="text-red-600 hover:text-red-900"
-                        >
-                          <Trash2 className="h-5 w-5 inline" />
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
+                  {projects.map((project) => {
+                    const projectId = project._id || project.id;
+                    return (
+                      <tr key={projectId} className="hover:bg-gray-50">
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <img
+                            src={project.image}
+                            alt={project.name}
+                            className="h-12 w-12 object-cover rounded"
+                          />
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <div className="text-sm font-medium text-gray-900">{project.name}</div>
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <div className="text-sm text-gray-500">{project.category}</div>
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <div className="text-sm text-gray-500">{project.country || '-'}</div>
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                          <Link
+                            href={`/dashboard/projects/${projectId}`}
+                            className="text-indigo-600 hover:text-indigo-900 mr-4"
+                          >
+                            <Edit className="h-5 w-5 inline" />
+                          </Link>
+                          <button
+                            onClick={() => handleDelete(projectId)}
+                            className="text-red-600 hover:text-red-900"
+                          >
+                            <Trash2 className="h-5 w-5 inline" />
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

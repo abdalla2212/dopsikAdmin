@@ -69,6 +69,10 @@ export const clientsService = {
     const response = await api.get(`/clients/${id}`);
     return unwrap(response);
   },
+  getProjects: async (id: string) => {
+    const response = await api.get(`/clients/${id}/projects`);
+    return unwrap(response);
+  },
   create: async (data: Record<string, unknown>) => {
     const response = await api.post('/clients', data);
     return unwrap(response);
@@ -158,6 +162,10 @@ export const servicesService = {
   },
   getById: async (id: string) => {
     const response = await api.get(`/services/${id}`);
+    return unwrap(response);
+  },
+  getProjects: async (id: string) => {
+    const response = await api.get(`/services/${id}/projects`);
     return unwrap(response);
   },
   getCategories: async () => {

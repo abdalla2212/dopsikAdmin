@@ -76,22 +76,22 @@ export default function FAQFormPage() {
         <div className="grid grid-cols-1 gap-6">
           <div>
             <label className="block text-sm font-medium text-gray-700">Question *</label>
-            <input {...register('question')} className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2" />
+            <input {...register('question')} className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-gray-900" />
             {errors.question && <p className="mt-1 text-sm text-red-600">{errors.question.message}</p>}
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700">Answer *</label>
-            <textarea {...register('answer')} rows={6} className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2" />
+            <textarea {...register('answer')} rows={6} className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-gray-900" />
             {errors.answer && <p className="mt-1 text-sm text-red-600">{errors.answer.message}</p>}
           </div>
           <div className="grid grid-cols-2 gap-6">
             <div>
               <label className="block text-sm font-medium text-gray-700">Category</label>
-              <input {...register('category')} className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2" />
+              <input {...register('category')} className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-gray-900" />
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700">Order</label>
-              <input {...register('order', { valueAsNumber: true })} type="number" className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2" />
+              <input {...register('order', { valueAsNumber: true })} type="number" className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-gray-900" />
             </div>
           </div>
           <div className="flex items-center">

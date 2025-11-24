@@ -81,51 +81,51 @@ export default function BlogFormPage() {
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
           <div className="sm:col-span-2">
             <label className="block text-sm font-medium text-gray-700">Title *</label>
-            <input {...register('title')} className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2" />
+            <input {...register('title')} className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-gray-900" />
             {errors.title && <p className="mt-1 text-sm text-red-600">{errors.title.message}</p>}
           </div>
           <div className="sm:col-span-2">
             <label className="block text-sm font-medium text-gray-700">Excerpt *</label>
-            <textarea {...register('excerpt')} rows={2} className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2" />
+            <textarea {...register('excerpt')} rows={2} className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-gray-900" />
             {errors.excerpt && <p className="mt-1 text-sm text-red-600">{errors.excerpt.message}</p>}
           </div>
           <div className="sm:col-span-2">
             <label className="block text-sm font-medium text-gray-700">Content *</label>
-            <textarea {...register('content')} rows={10} className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2" />
+            <textarea {...register('content')} rows={10} className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-gray-900" />
             {errors.content && <p className="mt-1 text-sm text-red-600">{errors.content.message}</p>}
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700">Author *</label>
-            <input {...register('author')} className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2" />
+            <input {...register('author')} className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-gray-900" />
             {errors.author && <p className="mt-1 text-sm text-red-600">{errors.author.message}</p>}
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700">Date *</label>
-            <input {...register('date')} type="date" className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2" />
+            <input {...register('date')} type="date" className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-gray-900" />
             {errors.date && <p className="mt-1 text-sm text-red-600">{errors.date.message}</p>}
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700">Category *</label>
-            <input {...register('category')} className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2" />
+            <input {...register('category')} className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-gray-900" />
             {errors.category && <p className="mt-1 text-sm text-red-600">{errors.category.message}</p>}
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700">Read Time *</label>
-            <input {...register('readTime')} placeholder="e.g., 5 min" className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2" />
+            <input {...register('readTime')} placeholder="e.g., 5 min" className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-gray-900" />
             {errors.readTime && <p className="mt-1 text-sm text-red-600">{errors.readTime.message}</p>}
           </div>
           <div className="sm:col-span-2">
             <label className="block text-sm font-medium text-gray-700">Image URL *</label>
-            <input {...register('image')} type="url" className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2" />
+            <input {...register('image')} type="url" className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-gray-900" />
             {errors.image && <p className="mt-1 text-sm text-red-600">{errors.image.message}</p>}
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700">Image 2 URL</label>
-            <input {...register('image2')} type="url" className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2" />
+            <input {...register('image2')} type="url" className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-gray-900" />
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700">Image 3 URL</label>
-            <input {...register('image3')} type="url" className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2" />
+            <input {...register('image3')} type="url" className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-gray-900" />
           </div>
           <div className="flex items-center">
             <input {...register('isPublished')} type="checkbox" className="h-4 w-4 text-indigo-600" />

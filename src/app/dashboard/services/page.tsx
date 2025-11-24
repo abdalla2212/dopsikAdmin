@@ -1,25 +1,21 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useEffect, useState, useCallback } from 'react';
 import { servicesService } from '@/lib/api-services';
-import { Plus, Edit, Trash2, Search } from 'lucide-react';
+import { Plus, Edit, Search } from 'lucide-react';
 import Link from 'next/link';
 
 interface Service {
-  _id: string;
-  title: string;
-  subtitle?: string;
-  description: string;
-  image: string;
+  _id?: string;
+  id: string;
   category: string;
-  price?: string;
+  longDescription?: string;
+  videoUrl?: string;
   isActive: boolean;
   order: number;
 }
 
 export default function ServicesPage() {
-  const router = useRouter();
   const [services, setServices] = useState<Service[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
@@ -27,11 +23,7 @@ export default function ServicesPage() {
   const [total, setTotal] = useState(0);
   const limit = 10;
 
-  useEffect(() => {
-    fetchServices();
-  }, [page, searchTerm]);
-
-  const fetchServices = async () => {
+  const fetchServices = useCallback(async () => {
     try {
       setLoading(true);
       const response = await servicesService.getAll({
@@ -39,25 +31,35 @@ export default function ServicesPage() {
         limit,
         search: searchTerm || undefined,
       });
-      setServices(response.data || []);
-      setTotal(response.total || 0);
+      // Handle both array response and paginated response
+      if (Array.isArray(response)) {
+        setServices(response);
+        setTotal(response.length);
+      } else {
+        setServices(response.data || []);
+        setTotal(response.total || 0);
+      }
+      console.log('Services response:', response);
     } catch (error) {
       console.error('Error fetching services:', error);
     } finally {
       setLoading(false);
     }
-  };
+  }, [page, searchTerm, limit]);
 
-  const handleDelete = async (id: string) => {
-    if (!confirm('Are you sure you want to delete this service?')) return;
-    try {
-      await servicesService.delete(id);
+  useEffect(() => {
+    fetchServices();
+  }, [fetchServices]);
+
+  // Refresh when page becomes visible (after navigation)
+  useEffect(() => {
+    const handleFocus = () => {
       fetchServices();
-    } catch (error) {
-      console.error('Error deleting service:', error);
-      alert('Failed to delete service');
-    }
-  };
+    };
+    window.addEventListener('focus', handleFocus);
+    return () => window.removeEventListener('focus', handleFocus);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const totalPages = Math.ceil(total / limit);
 
@@ -108,26 +110,34 @@ export default function ServicesPage() {
               <table className="min-w-full divide-y divide-gray-200">
                 <thead className="bg-gray-50">
                   <tr>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Image</th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Title</th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Category</th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Price</th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Description</th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Video URL</th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Order</th>
                     <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="bg-white divide-y divide-gray-200">
                   {services.map((service) => (
-                    <tr key={service._id} className="hover:bg-gray-50">
+                    <tr key={service._id || service.id} className="hover:bg-gray-50">
                       <td className="px-6 py-4 whitespace-nowrap">
-                        <img src={service.image} alt={service.title} className="h-12 w-12 object-cover rounded" />
+                        <div className="text-sm font-medium text-gray-900">{service.category}</div>
                       </td>
                       <td className="px-6 py-4">
-                        <div className="text-sm font-medium text-gray-900">{service.title}</div>
-                        {service.subtitle && <div className="text-sm text-gray-500">{service.subtitle}</div>}
+                        <div className="text-sm text-gray-500 max-w-xs truncate">
+                          {service.longDescription || '-'}
+                        </div>
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{service.category}</td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{service.price || '-'}</td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        {service.videoUrl ? (
+                          <a href={service.videoUrl} target="_blank" rel="noopener noreferrer" className="text-sm text-indigo-600 hover:text-indigo-900">
+                            View Video
+                          </a>
+                        ) : (
+                          <span className="text-sm text-gray-400">-</span>
+                        )}
+                      </td>
                       <td className="px-6 py-4 whitespace-nowrap">
                         <span
                           className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${
@@ -137,13 +147,11 @@ export default function ServicesPage() {
                           {service.isActive ? 'Active' : 'Inactive'}
                         </span>
                       </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{service.order || 0}</td>
                       <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                        <Link href={`/dashboard/services/${service._id}`} className="text-indigo-600 hover:text-indigo-900 mr-4">
+                        <Link href={`/dashboard/services/${service._id || service.id}`} className="text-indigo-600 hover:text-indigo-900 mr-4">
                           <Edit className="h-5 w-5 inline" />
                         </Link>
-                        <button onClick={() => handleDelete(service._id)} className="text-red-600 hover:text-red-900">
-                          <Trash2 className="h-5 w-5 inline" />
-                        </button>
                       </td>
                     </tr>
                   ))}
