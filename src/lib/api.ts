@@ -1,18 +1,38 @@
 import axios from 'axios';
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
+// Remove trailing slash from API URL
+const getApiUrl = () => {
+  const url = process.env.NEXT_PUBLIC_API_URL || 'https://dopsik-backend-3teyt6993-safwats-projects-0c1093aa.vercel.app';
+  return url.endsWith('/') ? url.slice(0, -1) : url;
+};
+
+const API_URL = getApiUrl();
+
+// Log API URL for debugging (only in development)
+if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
+  console.log('[API] Using API URL:', API_URL);
+}
 
 export const api = axios.create({
   baseURL: API_URL,
   headers: {
     'Content-Type': 'application/json',
   },
-  withCredentials: true,
+  // withCredentials disabled for Vercel deployment - using JWT tokens instead
+  // withCredentials: true,
 });
 
 // Request interceptor to add auth token
 api.interceptors.request.use(
   (config) => {
+    // Log request details
+    console.log('[API] Making request:', {
+      method: config.method?.toUpperCase(),
+      url: config.url,
+      baseURL: config.baseURL,
+      fullURL: `${config.baseURL}${config.url}`,
+    });
+
     if (typeof window !== 'undefined') {
       const token = localStorage.getItem('access_token');
       if (token) {
@@ -34,6 +54,7 @@ api.interceptors.request.use(
     return config;
   },
   (error) => {
+    console.error('[API] Request error:', error);
     return Promise.reject(error);
   }
 );
@@ -42,12 +63,33 @@ api.interceptors.request.use(
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    // Handle network errors
-    if (error.code === 'ERR_NETWORK' || error.message === 'Network Error') {
-      console.error('[API] Network error: Backend server is not running or not accessible');
+    // Check if it's a network error (no response from server)
+    const isNetworkError = 
+      !error.response && (
+        error.code === 'ERR_NETWORK' || 
+        error.message === 'Network Error' ||
+        error.message?.includes('Network Error') ||
+        error.message?.includes('Failed to fetch') ||
+        error.message?.includes('CORS') ||
+        error.code === 'ECONNREFUSED' ||
+        error.code === 'ETIMEDOUT'
+      );
+
+    if (isNetworkError) {
+      const errorDetails = {
+        code: error.code || 'UNKNOWN',
+        message: error.message || 'Network error',
+        baseURL: API_URL,
+        url: error.config?.url || 'unknown',
+        fullURL: error.config ? `${API_URL}${error.config.url}` : 'unknown',
+        requestMethod: error.config?.method || 'unknown',
+      };
+      console.error('[API] Network error:', errorDetails);
+      console.error('[API] Full error object:', error);
       return Promise.reject(new Error('Cannot connect to server. Please make sure the backend is running.'));
     }
 
+    // Handle HTTP errors
     if (error.response?.status === 401) {
       console.error('[API] 401 Unauthorized:', {
         url: error.config?.url,
@@ -62,6 +104,17 @@ api.interceptors.response.use(
         // Don't redirect automatically, let the component handle it
       }
     }
+
+    // Log other errors for debugging
+    if (error.response) {
+      console.error('[API] HTTP error:', {
+        status: error.response.status,
+        statusText: error.response.statusText,
+        url: error.config?.url,
+        data: error.response.data,
+      });
+    }
+
     return Promise.reject(error);
   }
 );

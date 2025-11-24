@@ -148,7 +148,7 @@ export default function DashboardLayout({
                     Cannot connect to backend server
                   </h3>
                   <div className="mt-2 text-sm text-red-700">
-                    <p>Please make sure the backend server is running on port 5000.</p>
+                    <p>Cannot connect to the backend API. Please check your internet connection and try again.</p>
                     <button
                       onClick={() => {
                         setConnectionError(false);
