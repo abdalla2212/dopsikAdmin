@@ -258,3 +258,26 @@ export const storiesService = {
   },
 };
 
+// Users API (Admin only)
+export const usersService = {
+  getAll: async () => {
+    const response = await api.get('/auth/users');
+    return unwrap(response);
+  },
+  getById: async (id: string) => {
+    const response = await api.get(`/auth/users/${id}`);
+    return unwrap(response);
+  },
+  create: async (data: Record<string, unknown>) => {
+    const response = await api.post('/auth/users', data);
+    return unwrap(response);
+  },
+  update: async (id: string, data: Record<string, unknown>) => {
+    const response = await api.put(`/auth/users/${id}`, data);
+    return unwrap(response);
+  },
+  delete: async (id: string) => {
+    await api.delete(`/auth/users/${id}`);
+  },
+};
+
