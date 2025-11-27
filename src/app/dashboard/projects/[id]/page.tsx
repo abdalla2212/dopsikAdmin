@@ -16,7 +16,8 @@ const projectFeatureSchema = z.object({
 });
 
 const projectSchema = z.object({
-  name: z.string().min(1, 'Name is required'),
+  name: z.string().min(1, 'Title is required'),
+  subtitle: z.string().optional(),
   category: z.string().min(1, 'Category is required'),
   image: z.string().url('Must be a valid URL'),
   description: z.string().min(1, 'Description is required'),
@@ -241,12 +242,21 @@ export default function ProjectFormPage() {
           
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
             <div>
-              <label className="block text-sm font-medium text-gray-700">Name *</label>
+              <label className="block text-sm font-medium text-gray-700">Title *</label>
               <input
                 {...register('name')}
                 className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-indigo-500"
               />
               {errors.name && <p className="mt-1 text-sm text-red-600">{errors.name.message}</p>}
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700">Sub Title</label>
+              <input
+                {...register('subtitle')}
+                className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-indigo-500"
+              />
+              {errors.subtitle && <p className="mt-1 text-sm text-red-600">{errors.subtitle.message}</p>}
             </div>
 
             <div>
