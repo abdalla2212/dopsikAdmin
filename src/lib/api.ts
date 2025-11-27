@@ -2,6 +2,15 @@ import axios from 'axios';
 
 // Remove trailing slash from API URL
 const getApiUrl = () => {
+  // Check if running locally (development mode)
+  if (process.env.NODE_ENV === 'development') {
+    // Use local API URL in development, fallback to env variable, then default localhost
+    const localUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
+    const url = localUrl.endsWith('/') ? localUrl.slice(0, -1) : localUrl;
+    return url;
+  }
+  
+  // Production: use env variable or Vercel URL
   const url = process.env.NEXT_PUBLIC_API_URL || 'https://dopsik-backend-3teyt6993-safwats-projects-0c1093aa.vercel.app';
   return url.endsWith('/') ? url.slice(0, -1) : url;
 };
