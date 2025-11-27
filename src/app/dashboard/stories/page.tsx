@@ -38,7 +38,7 @@ export default function StoriesPage() {
       setLoading(true);
       const [storiesData, servicesData] = await Promise.all([
         storiesService.getAll(),
-        servicesService.getAll({ limit: 1000 }),
+        servicesService.getAll({ limit: 100 }),
       ]);
       // storiesService.getAll() returns array directly after unwrap
       setStories(Array.isArray(storiesData) ? storiesData : []);

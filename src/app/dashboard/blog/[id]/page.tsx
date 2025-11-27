@@ -3,9 +3,17 @@
 import { useEffect } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { blogService } from '@/lib/api-services';
-import { useForm } from 'react-hook-form';
+import { useForm, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
+import { Plus, Trash2 } from 'lucide-react';
+
+const imageSchema = z.object({
+  url: z.string().refine((val) => val === '' || z.string().url().safeParse(val).success, {
+    message: 'Must be a valid URL or empty',
+  }),
+  description: z.string().optional(),
+});
 
 const blogSchema = z.object({
   title: z.string().min(1, 'Title is required'),
@@ -14,9 +22,15 @@ const blogSchema = z.object({
   author: z.string().min(1, 'Author is required'),
   date: z.string().min(1, 'Date is required'),
   category: z.string().min(1, 'Category is required'),
-  image: z.string().url('Must be a valid URL'),
-  image2: z.string().url('Must be a valid URL').optional().or(z.literal('')),
-  image3: z.string().url('Must be a valid URL').optional().or(z.literal('')),
+  images: z
+    .array(imageSchema)
+    .min(1, 'At least one image is required')
+    .refine(
+      (images) => images.some((img) => img.url && img.url.trim() !== ''),
+      {
+        message: 'At least one image URL is required',
+      },
+    ),
   readTime: z.string().min(1, 'Read time is required'),
   isPublished: z.boolean().optional(),
 });
@@ -34,18 +48,51 @@ export default function BlogFormPage() {
     handleSubmit,
     formState: { errors },
     setValue,
+    control,
   } = useForm<BlogForm>({
     resolver: zodResolver(blogSchema),
     defaultValues: {
       isPublished: false,
+      images: [{ url: '', description: '' }],
     },
+  });
+
+  const { fields: imageFields, append: appendImage, remove: removeImage } = useFieldArray({
+    control,
+    name: 'images',
   });
 
   const fetchPost = async () => {
     try {
       const post = await blogService.getById(id);
+      
+      // Convert old format (image, image2, image3) to new format (images array)
+      const images: Array<{ url: string; description?: string }> = [];
+      
+      if (post.image) {
+        images.push({ url: post.image, description: '' });
+      }
+      if (post.image2) {
+        images.push({ url: post.image2, description: '' });
+      }
+      if (post.image3) {
+        images.push({ url: post.image3, description: '' });
+      }
+      
+      // If images array already exists, use it
+      if (post.images && Array.isArray(post.images) && post.images.length > 0) {
+        setValue('images', post.images);
+      } else if (images.length > 0) {
+        setValue('images', images);
+      } else {
+        setValue('images', [{ url: '', description: '' }]);
+      }
+      
+      // Set other fields
       Object.keys(post).forEach((key) => {
-        setValue(key as keyof BlogForm, post[key]);
+        if (key !== 'image' && key !== 'image2' && key !== 'image3' && key !== 'images') {
+          setValue(key as keyof BlogForm, post[key]);
+        }
       });
     } catch (error) {
       console.error('Error fetching blog post:', error);
@@ -62,10 +109,22 @@ export default function BlogFormPage() {
 
   const onSubmit = async (data: BlogForm) => {
     try {
+      // Filter out images with empty URLs
+      const cleanedData = {
+        ...data,
+        images: data.images.filter((img) => img.url && img.url.trim() !== ''),
+      };
+
+      // Ensure at least one image remains
+      if (cleanedData.images.length === 0) {
+        alert('At least one image URL is required');
+        return;
+      }
+
       if (isEdit) {
-        await blogService.update(id, data);
+        await blogService.update(id, cleanedData);
       } else {
-        await blogService.create(data);
+        await blogService.create(cleanedData);
       }
       router.push('/dashboard/blog');
     } catch (error) {
@@ -114,18 +173,72 @@ export default function BlogFormPage() {
             <input {...register('readTime')} placeholder="e.g., 5 min" className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-gray-900" />
             {errors.readTime && <p className="mt-1 text-sm text-red-600">{errors.readTime.message}</p>}
           </div>
-          <div className="sm:col-span-2">
-            <label className="block text-sm font-medium text-gray-700">Image URL *</label>
-            <input {...register('image')} type="url" className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-gray-900" />
-            {errors.image && <p className="mt-1 text-sm text-red-600">{errors.image.message}</p>}
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700">Image 2 URL</label>
-            <input {...register('image2')} type="url" className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-gray-900" />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700">Image 3 URL</label>
-            <input {...register('image3')} type="url" className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-gray-900" />
+          {/* Images Section */}
+          <div className="sm:col-span-2 border-t pt-6 space-y-4">
+            <div className="flex justify-between items-center">
+              <h2 className="text-lg font-semibold text-gray-900">Images *</h2>
+              <button
+                type="button"
+                onClick={() => appendImage({ url: '', description: '' })}
+                className="inline-flex items-center px-4 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700 text-sm"
+              >
+                <Plus className="h-4 w-4 mr-2" />
+                Add Image
+              </button>
+            </div>
+
+            {imageFields.length > 0 && (
+              <div className="space-y-4">
+                {imageFields.map((field, index) => (
+                  <div key={field.id} className="bg-gray-50 border border-gray-200 rounded-lg p-4 space-y-3">
+                    <div className="flex justify-between items-center">
+                      <h3 className="text-sm font-medium text-gray-700">Image {index + 1}</h3>
+                      {imageFields.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => removeImage(index)}
+                          className="text-red-600 hover:text-red-800"
+                          title="Remove Image"
+                        >
+                          <Trash2 className="h-5 w-5" />
+                        </button>
+                      )}
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">
+                        Image URL *
+                      </label>
+                      <input
+                        {...register(`images.${index}.url`)}
+                        type="url"
+                        placeholder="https://example.com/image.jpg"
+                        className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-gray-900"
+                      />
+                      {errors.images?.[index]?.url && (
+                        <p className="mt-1 text-sm text-red-600">
+                          {errors.images[index]?.url?.message}
+                        </p>
+                      )}
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">
+                        Description
+                      </label>
+                      <textarea
+                        {...register(`images.${index}.description`)}
+                        rows={2}
+                        placeholder="Image description (optional)"
+                        className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-gray-900"
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {errors.images && typeof errors.images === 'object' && 'message' in errors.images && (
+              <p className="mt-1 text-sm text-red-600">{errors.images.message as string}</p>
+            )}
           </div>
           <div className="flex items-center">
             <input {...register('isPublished')} type="checkbox" className="h-4 w-4 text-indigo-600" />

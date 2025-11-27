@@ -1,12 +1,12 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import { useRouter, useParams } from 'next/navigation';
-import { projectsService, clientsService, servicesService } from '@/lib/api-services';
+import { projectsService, clientsService, servicesService, teamService } from '@/lib/api-services';
 import { useForm, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Plus, Trash2 } from 'lucide-react';
+import { Plus, Trash2, X } from 'lucide-react';
 
 const projectFeatureSchema = z.object({
   category: z.string().min(1, 'Category is required'),
@@ -38,6 +38,12 @@ interface Client {
   name: string;
 }
 
+interface TeamMember {
+  _id: string;
+  name: string;
+  position: string;
+}
+
 const PROJECT_FEATURE_CATEGORIES = [
   'Creative Design',
   'Motion Graphics',
@@ -47,18 +53,7 @@ const PROJECT_FEATURE_CATEGORIES = [
   'UI/UX design',
 ];
 
-const SPECIALIZATION_OPTIONS = [
-  'UI Design',
-  'Motion Graphics',
-  'Graphic Design',
-  'Web Design',
-  'Video Production',
-  'Branding',
-  'Social Media',
-  'Interior Design',
-  'UX Design',
-  '3D Design',
-];
+const SPECIALIZATION_OPTIONS: string[] = [];
 
 export default function ProjectFormPage() {
   const router = useRouter();
@@ -71,6 +66,11 @@ export default function ProjectFormPage() {
   const [categories, setCategories] = useState<string[]>([]);
   const [showNewCategoryInput, setShowNewCategoryInput] = useState(false);
   const [loadingData, setLoadingData] = useState(true);
+  const [teamMembers, setTeamMembers] = useState<TeamMember[]>([]);
+  const [customSpecializations, setCustomSpecializations] = useState<string[]>([]);
+  const [newSpecializationInput, setNewSpecializationInput] = useState('');
+  const [showNewSpecializationInput, setShowNewSpecializationInput] = useState(false);
+  const [showTeamPositions, setShowTeamPositions] = useState(false);
 
   const {
     register,
@@ -108,15 +108,19 @@ export default function ProjectFormPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, isEdit]);
 
+
+
   const fetchInitialData = async () => {
     try {
       setLoadingData(true);
-      const [clientsData, categoriesData] = await Promise.all([
+      const [clientsData, categoriesData, teamData] = await Promise.all([
         clientsService.getAll(),
         servicesService.getCategories(),
+        teamService.getAll().catch(() => []),
       ]);
       setClients(Array.isArray(clientsData) ? clientsData : []);
       setCategories(Array.isArray(categoriesData) ? categoriesData : []);
+      setTeamMembers(Array.isArray(teamData) ? teamData : []);
     } catch (error) {
       console.error('Error fetching initial data:', error);
     } finally {
@@ -150,6 +154,17 @@ export default function ProjectFormPage() {
           setValue(key as keyof ProjectForm, project[key]);
         }
       });
+
+      // استخراج التخصصات المخصصة من البيانات المحملة
+      // بما أن SPECIALIZATION_OPTIONS فارغة الآن، كل التخصصات تعتبر مخصصة
+      // نحفظ جميع التخصصات في customSpecializations حتى تظهر في Category
+      if (project.specializations && Array.isArray(project.specializations) && project.specializations.length > 0) {
+        // استخدام setTimeout لضمان تحديث state بعد setValue
+        const specs = project.specializations as string[];
+        setTimeout(() => {
+          setCustomSpecializations([...new Set(specs)]);
+        }, 100);
+      }
     } catch (error) {
       console.error('Error fetching project:', error);
       alert('Failed to load project');
@@ -164,7 +179,8 @@ export default function ProjectFormPage() {
       setSaving(true);
       
       // Transform features for backend and remove service field (it will be created automatically from category)
-      const { service, ...projectData } = data as any;
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      const { service, ...projectData } = data as ProjectForm & { service?: string };
       const transformedData = {
         ...projectData,
         features: data.features?.map((feature) => ({
@@ -218,6 +234,54 @@ export default function ProjectFormPage() {
       : [...currentSpecs, spec];
     setValue('specializations', newSpecs);
   };
+
+  const handleAddCustomSpecialization = () => {
+    const trimmed = newSpecializationInput.trim();
+    if (trimmed && !allSpecializations.includes(trimmed)) {
+      const updatedCustomSpecs = [...customSpecializations, trimmed];
+      setCustomSpecializations(updatedCustomSpecs);
+      // إضافة التخصص تلقائياً للقائمة المختارة
+      const currentSpecs = watch('specializations') || [];
+      setValue('specializations', [...currentSpecs, trimmed]);
+      setNewSpecializationInput('');
+      setShowNewSpecializationInput(false);
+    }
+  };
+
+  const handleAddFromTeamPosition = (position: string) => {
+    if (position && !allSpecializations.includes(position)) {
+      const updatedCustomSpecs = [...customSpecializations, position];
+      setCustomSpecializations(updatedCustomSpecs);
+      // إضافة التخصص تلقائياً للقائمة المختارة
+      const currentSpecs = watch('specializations') || [];
+      setValue('specializations', [...currentSpecs, position]);
+      setShowTeamPositions(false);
+    }
+  };
+
+  const handleRemoveCustomSpecialization = (spec: string) => {
+    const updatedCustomSpecs = customSpecializations.filter(s => s !== spec);
+    setCustomSpecializations(updatedCustomSpecs);
+    // إزالة من القائمة المختارة أيضاً
+    const currentSpecs = watch('specializations') || [];
+    setValue('specializations', currentSpecs.filter(s => s !== spec));
+  };
+
+  // دمج التخصصات الثابتة مع المضافة ديناميكياً
+  const allSpecializations = useMemo(() => {
+    return [...SPECIALIZATION_OPTIONS, ...customSpecializations];
+  }, [customSpecializations]);
+  
+  // دمج Categories الثابتة مع التخصصات المضافة وإزالة التكرارات
+  const allFeatureCategories = useMemo(() => {
+    const combined = [...PROJECT_FEATURE_CATEGORIES, ...customSpecializations];
+    return [...new Set(combined)];
+  }, [customSpecializations]);
+
+  // استخراج positions فريدة من Team members
+  const uniqueTeamPositions = Array.from(
+    new Set(teamMembers.map(member => member.position).filter(Boolean))
+  ).filter(position => !allSpecializations.includes(position));
 
   if (loading || loadingData) {
     return (
@@ -305,7 +369,7 @@ export default function ProjectFormPage() {
                 <p className="mt-1 text-sm text-red-600">{errors.category.message}</p>
               )}
               <p className="mt-1 text-xs text-gray-500">
-                A Service will be automatically created for this category if it doesn't exist
+                A Service will be automatically created for this category if it doesn&apos;t exist
               </p>
             </div>
 
@@ -391,24 +455,125 @@ export default function ProjectFormPage() {
         <div className="bg-white shadow rounded-lg p-6 space-y-4">
           <h2 className="text-xl font-semibold text-gray-900 border-b pb-2">Specializations</h2>
           <p className="text-sm text-gray-600">Select the specializations used in this project</p>
+          
+          {/* القائمة الثابتة + المضافة */}
           <div className="flex flex-wrap gap-2">
-            {SPECIALIZATION_OPTIONS.map((spec) => {
+            {allSpecializations.map((spec) => {
               const isSelected = watch('specializations')?.includes(spec);
+              const isCustom = customSpecializations.includes(spec);
               return (
-                <button
-                  key={spec}
-                  type="button"
-                  onClick={() => handleSpecializationToggle(spec)}
-                  className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
-                    isSelected
-                      ? 'bg-indigo-600 text-white'
-                      : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                  }`}
-                >
-                  {spec}
-                </button>
+                <div key={spec} className="relative inline-flex">
+                  <button
+                    type="button"
+                    onClick={() => handleSpecializationToggle(spec)}
+                    className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
+                      isSelected
+                        ? 'bg-indigo-600 text-white'
+                        : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                    }`}
+                  >
+                    {spec}
+                  </button>
+                  {isCustom && (
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveCustomSpecialization(spec)}
+                      className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-1 hover:bg-red-600"
+                      title="Remove"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  )}
+                </div>
               );
             })}
+          </div>
+
+          {/* أزرار الإضافة */}
+          <div className="flex gap-2 flex-wrap">
+            {!showNewSpecializationInput && !showTeamPositions && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setShowNewSpecializationInput(true)}
+                  className="inline-flex items-center px-4 py-2 border border-gray-300 rounded-md text-sm font-medium text-gray-700 bg-white hover:bg-gray-50"
+                >
+                  <Plus className="h-4 w-4 mr-2" />
+                  Add Custom Specialization
+                </button>
+                {uniqueTeamPositions.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowTeamPositions(true)}
+                    className="inline-flex items-center px-4 py-2 border border-gray-300 rounded-md text-sm font-medium text-gray-700 bg-white hover:bg-gray-50"
+                  >
+                    <Plus className="h-4 w-4 mr-2" />
+                    Add from Team Positions
+                  </button>
+                )}
+              </>
+            )}
+
+            {/* إدخال تخصص جديد يدوياً */}
+            {showNewSpecializationInput && (
+              <div className="flex gap-2 w-full">
+                <input
+                  type="text"
+                  value={newSpecializationInput}
+                  onChange={(e) => setNewSpecializationInput(e.target.value)}
+                  onKeyPress={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleAddCustomSpecialization();
+                    }
+                  }}
+                  placeholder="Enter new specialization"
+                  className="flex-1 rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-indigo-500"
+                />
+                <button
+                  type="button"
+                  onClick={handleAddCustomSpecialization}
+                  className="px-4 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700"
+                >
+                  Add
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowNewSpecializationInput(false);
+                    setNewSpecializationInput('');
+                  }}
+                  className="px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50"
+                >
+                  Cancel
+                </button>
+              </div>
+            )}
+
+            {/* اختيار من Team Positions */}
+            {showTeamPositions && (
+              <div className="w-full space-y-2">
+                <div className="flex flex-wrap gap-2">
+                  {uniqueTeamPositions.map((position) => (
+                    <button
+                      key={position}
+                      type="button"
+                      onClick={() => handleAddFromTeamPosition(position)}
+                      className="px-4 py-2 bg-blue-100 text-blue-700 rounded-md text-sm font-medium hover:bg-blue-200"
+                    >
+                      {position}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowTeamPositions(false)}
+                  className="px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50 text-sm"
+                >
+                  Cancel
+                </button>
+              </div>
+            )}
           </div>
         </div>
 
@@ -451,7 +616,7 @@ export default function ProjectFormPage() {
                         className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-indigo-500"
                       >
                         <option value="">Select category</option>
-                        {PROJECT_FEATURE_CATEGORIES.map((cat) => (
+                        {allFeatureCategories.map((cat) => (
                           <option key={cat} value={cat}>
                             {cat}
                           </option>
@@ -481,7 +646,9 @@ export default function ProjectFormPage() {
                     </div>
 
                     <div>
-                      <label className="block text-sm font-medium text-gray-700">Count *</label>
+                      <label className="block text-sm font-medium text-gray-700">
+                        Count {watchedFeatures?.[index]?.type ? `(${watchedFeatures[index].type === 'video' ? 'Videos' : 'Images'})` : ''} *
+                      </label>
                       <input
                         {...register(`features.${index}.count`, { valueAsNumber: true })}
                         type="number"

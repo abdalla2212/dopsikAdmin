@@ -116,11 +116,21 @@ api.interceptors.response.use(
 
     // Log other errors for debugging
     if (error.response) {
+      const errorData = error.response.data;
       console.error('[API] HTTP error:', {
         status: error.response.status,
         statusText: error.response.statusText,
         url: error.config?.url,
-        data: error.response.data,
+        method: error.config?.method,
+        data: errorData,
+        message: errorData?.message || errorData?.error || error.message,
+        validationErrors: errorData?.message?.constructor === Array ? errorData.message : undefined,
+      });
+    } else {
+      console.error('[API] Error without response:', {
+        message: error.message,
+        code: error.code,
+        config: error.config,
       });
     }
 
