@@ -70,13 +70,13 @@ export default function BlogPage() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm('هل أنت متأكد من حذف هذه المدونة؟')) return;
+    if (!confirm('Are you sure you want to delete this blog?')) return;
     try {
       await blogService.delete(id);
       fetchBlogs();
     } catch (error) {
       console.error('Error deleting blog:', error);
-      alert('فشل حذف المدونة');
+      alert('Failed to delete blog');
     }
   };
 
@@ -86,32 +86,31 @@ export default function BlogPage() {
     <div className="space-y-6">
       <div className="flex justify-between items-center">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900">المدونة</h1>
-          <p className="mt-2 text-gray-600">إدارة مقالات المدونة</p>
+          <h1 className="text-3xl font-bold text-gray-900">Blog</h1>
+          <p className="mt-2 text-gray-600">Manage blog articles</p>
         </div>
         <Link
           href="/dashboard/blog/new"
           className="inline-flex items-center px-4 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700"
         >
-          <Plus className="h-5 w-5 ml-2" />
-          إضافة مقال جديد
+          <Plus className="h-5 w-5 mr-2" />
+          Add New Article
         </Link>
       </div>
 
       <div className="bg-white shadow rounded-lg">
         <div className="p-4 border-b border-gray-200">
           <div className="relative">
-            <Search className="absolute right-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" />
+            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" />
             <input
               type="text"
-              placeholder="بحث في المدونات..."
+              placeholder="Search blogs..."
               value={searchTerm}
               onChange={(e) => {
                 setSearchTerm(e.target.value);
                 setPage(1);
               }}
-              className="w-full pr-10 pl-4 py-2 border border-gray-300 rounded-md focus:ring-indigo-500 focus:border-indigo-500 text-gray-900"
-              dir="rtl"
+              className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-md focus:ring-indigo-500 focus:border-indigo-500 text-gray-900"
             />
           </div>
         </div>
@@ -122,7 +121,7 @@ export default function BlogPage() {
           </div>
         ) : blogs.length === 0 ? (
           <div className="text-center py-12">
-            <p className="text-gray-500">لا توجد مدونات</p>
+            <p className="text-gray-500">No blogs found</p>
           </div>
         ) : (
           <>
@@ -130,26 +129,26 @@ export default function BlogPage() {
               <table className="min-w-full divide-y divide-gray-200">
                 <thead className="bg-gray-50">
                   <tr>
-                    <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      العنوان
-                    </th>
-                    <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      الفئة
-                    </th>
-                    <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      المؤلف
-                    </th>
-                    <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      التاريخ
-                    </th>
-                    <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      الحالة
-                    </th>
-                    <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      المشاهدات
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Title
                     </th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      الإجراءات
+                      Category
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Author
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Date
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Status
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Views
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Actions
                     </th>
                   </tr>
                 </thead>
@@ -159,22 +158,22 @@ export default function BlogPage() {
                     return (
                       <tr key={blogId} className="hover:bg-gray-50">
                         <td className="px-6 py-4">
-                          <div className="text-sm font-medium text-gray-900" dir="rtl">
+                          <div className="text-sm font-medium text-gray-900">
                             {blog.title}
                           </div>
-                          <div className="text-sm text-gray-500 mt-1" dir="rtl">
+                          <div className="text-sm text-gray-500 mt-1">
                             {blog.excerpt?.substring(0, 100)}...
                           </div>
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap">
-                          <div className="text-sm text-gray-500" dir="rtl">{getCategoryName(blog.category)}</div>
+                          <div className="text-sm text-gray-500">{getCategoryName(blog.category)}</div>
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap">
-                          <div className="text-sm text-gray-500" dir="rtl">{blog.author}</div>
+                          <div className="text-sm text-gray-500">{blog.author}</div>
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap">
                           <div className="text-sm text-gray-500">
-                            {new Date(blog.date).toLocaleDateString('ar-EG')}
+                            {new Date(blog.date).toLocaleDateString('en-US')}
                           </div>
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap">
@@ -185,19 +184,19 @@ export default function BlogPage() {
                                 : 'bg-gray-100 text-gray-800'
                             }`}
                           >
-                            {blog.isPublished ? 'منشور' : 'مسودة'}
+                            {blog.isPublished ? 'Published' : 'Draft'}
                           </span>
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap">
                           <div className="flex items-center text-sm text-gray-500">
-                            <Eye className="h-4 w-4 ml-1" />
+                            <Eye className="h-4 w-4 mr-1" />
                             {blog.views || 0}
                           </div>
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap text-left text-sm font-medium">
                           <Link
                             href={`/dashboard/blog/${blogId}`}
-                            className="text-indigo-600 hover:text-indigo-900 ml-4"
+                            className="text-indigo-600 hover:text-indigo-900 mr-4"
                           >
                             <Edit className="h-5 w-5 inline" />
                           </Link>
@@ -218,7 +217,7 @@ export default function BlogPage() {
             {totalPages > 1 && (
               <div className="px-4 py-3 border-t border-gray-200 flex items-center justify-between">
                 <div className="text-sm text-gray-700">
-                  عرض {(page - 1) * limit + 1} إلى {Math.min(page * limit, total)} من {total} نتيجة
+                  Showing {(page - 1) * limit + 1} to {Math.min(page * limit, total)} of {total} results
                 </div>
                 <div className="flex space-x-2">
                   <button
@@ -226,14 +225,14 @@ export default function BlogPage() {
                     disabled={page === 1}
                     className="px-3 py-1 border border-gray-300 rounded-md text-sm disabled:opacity-50 disabled:cursor-not-allowed"
                   >
-                    السابق
+                    Previous
                   </button>
                   <button
                     onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                     disabled={page === totalPages}
                     className="px-3 py-1 border border-gray-300 rounded-md text-sm disabled:opacity-50 disabled:cursor-not-allowed"
                   >
-                    التالي
+                    Next
                   </button>
                 </div>
               </div>
