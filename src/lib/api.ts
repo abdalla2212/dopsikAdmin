@@ -100,11 +100,20 @@ api.interceptors.response.use(
 
     // Handle HTTP errors
     if (error.response?.status === 401) {
+      // Safely access headers (can be object, Map, or AxiosHeaders)
+      const headers = error.config?.headers;
+      const authHeader = headers?.Authorization || headers?.authorization || 
+                        (typeof headers?.get === 'function' ? headers.get('Authorization') : null) ||
+                        (headers && 'Authorization' in headers ? headers['Authorization'] : null);
+      const hasAuthHeader = !!authHeader;
+      
       console.error('[API] 401 Unauthorized:', {
         url: error.config?.url,
         method: error.config?.method,
-        hasAuthHeader: error.config?.headers?.has('Authorization'),
-        authHeaderPreview: error.config?.headers?.get('Authorization')?.substring(0, 30) + '...',
+        hasAuthHeader,
+        authHeaderPreview: authHeader ? (typeof authHeader === 'string' ? authHeader.substring(0, 30) + '...' : 'present') : 'none',
+        responseData: error.response?.data,
+        errorMessage: error.response?.data?.message || error.response?.data?.error || 'Unauthorized',
       });
       // Unauthorized - clear token and redirect to login
       if (typeof window !== 'undefined') {

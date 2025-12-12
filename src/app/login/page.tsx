@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
+import { AxiosError } from 'axios';
 import { authService } from '@/lib/auth';
 import { useAuthStore } from '@/lib/auth-store';
 
@@ -64,8 +65,14 @@ export default function LoginPage() {
       // Wait a bit to ensure state is updated before navigation
       await new Promise(resolve => setTimeout(resolve, 100));
       router.push('/dashboard');
-    } catch (err: any) {
-      setError(err.response?.data?.message || 'Login failed. Please try again.');
+    } catch (err: unknown) {
+      // Backend returns message as an array, extract first message or use default
+      const axiosError = err as AxiosError<{ message: string | string[] }>;
+      const errorMessage = axiosError.response?.data?.message;
+      const message = Array.isArray(errorMessage) 
+        ? errorMessage[0] 
+        : errorMessage || axiosError.message || 'Login failed. Please try again.';
+      setError(message);
     } finally {
       setIsLoading(false);
     }

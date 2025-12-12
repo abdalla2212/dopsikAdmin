@@ -8,12 +8,19 @@ import Link from 'next/link';
 interface Service {
   _id?: string;
   id: string;
-  category: string;
+  category: string | { _id?: string; category?: string; name?: string };
   longDescription?: string;
   videoUrl?: string;
   isActive: boolean;
   order: number;
 }
+
+// Helper function to extract category name
+const getCategoryName = (category: string | { _id?: string; category?: string; name?: string } | undefined): string => {
+  if (!category) return '-';
+  if (typeof category === 'string') return category;
+  return category.category || category.name || '-';
+};
 
 export default function ServicesPage() {
   const [services, setServices] = useState<Service[]>([]);
@@ -122,7 +129,7 @@ export default function ServicesPage() {
                   {services.map((service) => (
                     <tr key={service._id || service.id} className="hover:bg-gray-50">
                       <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="text-sm font-medium text-gray-900">{service.category}</div>
+                        <div className="text-sm font-medium text-gray-900">{getCategoryName(service.category)}</div>
                       </td>
                       <td className="px-6 py-4">
                         <div className="text-sm text-gray-500 max-w-xs truncate">

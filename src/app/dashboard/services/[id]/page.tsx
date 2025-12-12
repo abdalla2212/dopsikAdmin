@@ -28,9 +28,16 @@ interface Project {
   id: string;
   name: string;
   image: string;
-  category: string;
+  category: string | { _id?: string; category?: string; name?: string };
   country: string;
 }
+
+// Helper function to extract category name
+const getCategoryName = (category: string | { _id?: string; category?: string; name?: string } | undefined): string => {
+  if (!category) return '-';
+  if (typeof category === 'string') return category;
+  return category.category || category.name || '-';
+};
 
 export default function ServiceFormPage() {
   const router = useRouter();
@@ -201,7 +208,7 @@ export default function ServiceFormPage() {
                     />
                   </div>
                   <h3 className="font-medium text-gray-900 mb-1">{project.name}</h3>
-                  <p className="text-sm text-gray-500">{project.category}</p>
+                  <p className="text-sm text-gray-500">{getCategoryName(project.category)}</p>
                   {project.country && (
                     <p className="text-xs text-gray-400 mt-1">{project.country}</p>
                   )}
