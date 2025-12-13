@@ -13,6 +13,8 @@ const clientSchema = z.object({
   name: z.string().min(1, 'Name is required'),
   logo: z.string().url('Must be a valid URL'),
   description: z.string().optional(),
+  registrationDate: z.string().optional(),
+  country: z.string().optional(),
 });
 
 type ClientForm = z.infer<typeof clientSchema>;
@@ -57,7 +59,7 @@ export default function ClientFormPage() {
       setLoading(true);
       const client = await clientsService.getById(id);
       Object.keys(client).forEach((key) => {
-        if (key !== 'projects' && key !== 'services' && key !== 'isActive' && key !== 'order' && key !== 'website') {
+        if (key !== 'projects' && key !== 'services' && key !== 'isActive' && key !== 'order' && key !== 'website' && key !== '_id' && key !== 'createdAt' && key !== 'updatedAt') {
           setValue(key as keyof ClientForm, client[key]);
         }
       });
@@ -154,6 +156,23 @@ export default function ClientFormPage() {
             <textarea 
               {...register('description')} 
               rows={4} 
+              className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-indigo-500 text-gray-900" 
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700">Registration Date</label>
+            <input 
+              {...register('registrationDate')} 
+              type="date"
+              className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-indigo-500 text-gray-900" 
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700">Country</label>
+            <input 
+              {...register('country')} 
               className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-indigo-500 text-gray-900" 
             />
           </div>

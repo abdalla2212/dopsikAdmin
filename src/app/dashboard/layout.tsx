@@ -68,16 +68,19 @@ export default function DashboardLayout({
         // Just show error and let user retry
         const errorMessage = error instanceof Error ? error.message : String(error);
         if (errorMessage.includes('Cannot connect to server')) {
-          console.error('Backend server is not running');
+          if (process.env.NODE_ENV === 'development') {
+            console.warn('Backend server is not running');
+          }
           setConnectionError(true);
           setIsChecking(false);
           // Don't redirect, show error message instead
           return;
         }
-        // For 401 errors, token is invalid - clear auth and redirect
+        // For 401 errors, token is invalid - clear auth and redirect silently
         if (error && typeof error === 'object' && 'response' in error) {
           const axiosError = error as { response?: { status?: number } };
           if (axiosError.response?.status === 401) {
+            // Token expired or invalid - expected behavior, handle silently
             clearAuth();
             router.push('/login');
             setIsChecking(false);

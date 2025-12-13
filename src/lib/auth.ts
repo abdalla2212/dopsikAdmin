@@ -44,15 +44,22 @@ export const authService = {
   getProfile: async () => {
     // Check token before making request
     const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
-    console.log('[Auth] Getting profile, token exists:', !!token);
-    if (token) {
-      console.log('[Auth] Token preview:', token.substring(0, 20) + '...');
-    } else {
-      console.error('[Auth] No token found in localStorage!');
+    if (!token) {
+      throw new Error('No token found');
     }
-    const response = await api.get<{ data: unknown }>('/auth/me');
-    // Backend TransformInterceptor wraps response in { data: ... }
-    return response.data.data || response.data;
+    
+    if (process.env.NODE_ENV === 'development') {
+      console.log('[Auth] Getting profile, token exists:', !!token);
+    }
+    
+    try {
+      const response = await api.get<{ data: unknown }>('/auth/me');
+      // Backend TransformInterceptor wraps response in { data: ... }
+      return response.data.data || response.data;
+    } catch (error) {
+      // Re-throw error but don't log it here (api interceptor handles it)
+      throw error;
+    }
   },
 };
 
