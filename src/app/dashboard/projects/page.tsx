@@ -10,16 +10,18 @@ interface Project {
   _id?: string;
   id: string;
   name: string;
-  category: string | { _id?: string; category?: string; name?: string };
   image: string;
   country: string;
+  services?: string[] | Array<{ _id?: string; category?: string }>;
 }
 
-// Helper function to extract category name
-const getCategoryName = (category: string | { _id?: string; category?: string; name?: string } | undefined): string => {
-  if (!category) return '-';
-  if (typeof category === 'string') return category;
-  return category.category || category.name || '-';
+// Helper function to format services
+const formatServices = (services: string[] | Array<{ _id?: string; category?: string }> | undefined): string => {
+  if (!services || services.length === 0) return '-';
+  if (typeof services[0] === 'string') {
+    return services.join(', ');
+  }
+  return services.map((s: any) => s.category || s.name || '-').join(', ');
 };
 
 export default function ProjectsPage() {
@@ -137,7 +139,7 @@ export default function ProjectsPage() {
                       Name
                     </th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Category
+                      Services
                     </th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                       Country
@@ -162,8 +164,8 @@ export default function ProjectsPage() {
                         <td className="px-6 py-4 whitespace-nowrap">
                           <div className="text-sm font-medium text-gray-900">{project.name}</div>
                         </td>
-                        <td className="px-6 py-4 whitespace-nowrap">
-                          <div className="text-sm text-gray-500">{getCategoryName(project.category)}</div>
+                        <td className="px-6 py-4">
+                          <div className="text-sm text-gray-500">{formatServices(project.services)}</div>
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap">
                           <div className="text-sm text-gray-500">{project.country || '-'}</div>
@@ -218,4 +220,3 @@ export default function ProjectsPage() {
     </div>
   );
 }
-

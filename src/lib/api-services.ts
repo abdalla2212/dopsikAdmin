@@ -69,8 +69,10 @@ export const clientsService = {
     const response = await api.get(`/clients/${id}`);
     return unwrap(response);
   },
-  getProjects: async (id: string) => {
-    const response = await api.get(`/clients/${id}/projects`);
+  getProjects: async (id: string, includeUnpublished = true) => {
+    const response = await api.get(`/clients/${id}/projects`, {
+      params: { includeUnpublished: includeUnpublished.toString() },
+    });
     return unwrap(response);
   },
   create: async (data: Record<string, unknown>) => {

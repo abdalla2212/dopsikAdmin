@@ -8,8 +8,20 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Plus, Trash2, X } from 'lucide-react';
 
+// القيم الصالحة للـ feature categories
+const VALID_FEATURE_CATEGORIES = [
+  'Creative Design',
+  'Motion Graphics',
+  'Video Branding',
+  'Social Management',
+  'Interior - Luxury Living',
+  'UI/UX design',
+];
+
 const projectFeatureSchema = z.object({
-  category: z.string().min(1, 'Category is required'),
+  category: z.enum([VALID_FEATURE_CATEGORIES[0], ...VALID_FEATURE_CATEGORIES.slice(1)] as [string, ...string[]], {
+    message: 'Category must be one of the valid feature categories',
+  }),
   type: z.enum(['image', 'video']),
   count: z.number().min(1, 'Count must be at least 1'),
   mediaUrls: z.array(z.string().url('Must be a valid URL')),
@@ -18,10 +30,10 @@ const projectFeatureSchema = z.object({
 const projectSchema = z.object({
   name: z.string().min(1, 'Title is required'),
   subtitle: z.string().optional(),
-  category: z.string().min(1, 'Category is required'),
   image: z.string().url('Must be a valid URL'),
   description: z.string().min(1, 'Description is required'),
   client: z.string().min(1, 'Client is required'),
+  services: z.array(z.string()).optional(),
   date: z.string().min(1, 'Date is required'),
   country: z.string().min(1, 'Country is required'),
   team: z.array(z.string()).optional(),
@@ -44,14 +56,10 @@ interface TeamMember {
   position: string;
 }
 
-const PROJECT_FEATURE_CATEGORIES = [
-  'Creative Design',
-  'Motion Graphics',
-  'Video Branding',
-  'Social Management',
-  'Interior - Luxury Living',
-  'UI/UX design',
-];
+interface Service {
+  _id: string;
+  category: string;
+}
 
 const SPECIALIZATION_OPTIONS: string[] = [];
 
@@ -63,10 +71,9 @@ export default function ProjectFormPage() {
   const [loading, setLoading] = useState(isEdit);
   const [saving, setSaving] = useState(false);
   const [clients, setClients] = useState<Client[]>([]);
-  const [categories, setCategories] = useState<string[]>([]);
-  const [showNewCategoryInput, setShowNewCategoryInput] = useState(false);
   const [loadingData, setLoadingData] = useState(true);
   const [teamMembers, setTeamMembers] = useState<TeamMember[]>([]);
+  const [services, setServices] = useState<Service[]>([]);
   const [customSpecializations, setCustomSpecializations] = useState<string[]>([]);
   const [newSpecializationInput, setNewSpecializationInput] = useState('');
   const [showNewSpecializationInput, setShowNewSpecializationInput] = useState(false);
@@ -82,6 +89,7 @@ export default function ProjectFormPage() {
   } = useForm<ProjectForm>({
     resolver: zodResolver(projectSchema),
     defaultValues: {
+      services: [],
       team: [],
       specializations: [],
       features: [],
@@ -113,14 +121,37 @@ export default function ProjectFormPage() {
   const fetchInitialData = async () => {
     try {
       setLoadingData(true);
-      const [clientsData, categoriesData, teamData] = await Promise.all([
+      const [clientsData, teamData, servicesData] = await Promise.all([
         clientsService.getAll(),
-        servicesService.getCategories(),
         teamService.getAll().catch(() => []),
+        servicesService.getAll({ limit: 100 }).catch(() => ({ data: [] })),
       ]);
       setClients(Array.isArray(clientsData) ? clientsData : []);
-      setCategories(Array.isArray(categoriesData) ? categoriesData : []);
       setTeamMembers(Array.isArray(teamData) ? teamData : []);
+      
+      // Handle services data - can be either pagination response or array
+      let servicesList: Array<{ _id?: string; id?: string; category?: string }> = [];
+      if (servicesData && typeof servicesData === 'object' && 'data' in servicesData) {
+        const paginatedResponse = servicesData as { data: Array<{ _id?: string; id?: string; category?: string }> };
+        servicesList = Array.isArray(paginatedResponse.data) ? paginatedResponse.data : [];
+      } else if (Array.isArray(servicesData)) {
+        servicesList = servicesData;
+      }
+      // Transform services to ensure _id field exists (backend returns 'id' but we need '_id')
+      const transformedServices = servicesList.map((service) => ({
+        _id: service._id || service.id || '',
+        category: service.category || '',
+      })).filter((service: Service) => service._id); // Filter out services without _id
+      
+      if (process.env.NODE_ENV === 'development') {
+        console.log('[ProjectForm] Services loaded:', {
+          rawCount: servicesList.length,
+          transformedCount: transformedServices.length,
+          sample: transformedServices[0],
+        });
+      }
+      
+      setServices(transformedServices);
     } catch (error) {
       console.error('Error fetching initial data:', error);
     } finally {
@@ -150,7 +181,22 @@ export default function ProjectFormPage() {
           setValue('features', transformedFeatures);
         } else if (key === 'client' && typeof project[key] === 'object' && project[key]?._id) {
           setValue(key as keyof ProjectForm, project[key]._id);
-        } else if (key !== 'service') {
+        } else if (key === 'services') {
+          // Handle services array - could be array of strings or array of objects with _id
+          const servicesValue = project[key];
+          if (Array.isArray(servicesValue)) {
+            const serviceIds = servicesValue.map((s: string | { _id?: string } | unknown) => {
+              if (typeof s === 'string') {
+                return s;
+              }
+              if (s && typeof s === 'object' && '_id' in s) {
+                return (s as { _id: string })._id;
+              }
+              return String(s);
+            });
+            setValue('services', serviceIds);
+          }
+        } else if (key !== 'service' && key !== 'category') {
           setValue(key as keyof ProjectForm, project[key]);
         }
       });
@@ -178,32 +224,108 @@ export default function ProjectFormPage() {
     try {
       setSaving(true);
       
-      // Transform features for backend and remove service field (it will be created automatically from category)
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
-      const { service, ...projectData } = data as ProjectForm & { service?: string };
-      const transformedData = {
-        ...projectData,
-        features: data.features?.map((feature) => ({
-          category: feature.category,
-          type: feature.type,
-          media: feature.mediaUrls.map((url, index) => ({
+      // Transform features for backend - filter out empty URLs and invalid features
+      const transformedFeatures = data.features
+        ?.filter((feature) => {
+          // Only include features with at least one valid URL
+          const validUrls = feature.mediaUrls.filter((url) => url && url.trim() !== '');
+          return validUrls.length > 0 && feature.category && feature.type;
+        })
+        .map((feature) => {
+          // Filter out empty URLs and map to media items
+          const media = feature.mediaUrls
+            .filter((url) => url && url.trim() !== '')
+            .map((url, index) => ({
+              type: feature.type, // 'image' or 'video' - should match MediaType enum
+              url: url.trim(),
+              order: index,
+            }));
+
+          return {
+            category: feature.category,
             type: feature.type,
-            url,
-            order: index,
-          })),
-          order: 0,
-        })),
+            media,
+            order: 0,
+          };
+        }) || [];
+
+      // Transform data for backend - clean up empty optional fields
+      const transformedData: Record<string, unknown> = {
+        name: data.name,
+        image: data.image,
+        description: data.description,
+        client: data.client,
+        date: data.date,
+        country: data.country,
+        team: data.team || [],
+        // Only include subtitle if it has a value
+        ...(data.subtitle && data.subtitle.trim() !== '' && { subtitle: data.subtitle }),
+        // Only include optional arrays if they have values
+        ...(data.services && data.services.length > 0 && { services: data.services }),
+        ...(data.specializations && data.specializations.length > 0 && { specializations: data.specializations }),
+        ...(transformedFeatures.length > 0 && { features: transformedFeatures }),
+        // Optional boolean and number fields
+        ...(data.isPublished !== undefined && { isPublished: data.isPublished }),
+        ...(data.order !== undefined && { order: data.order }),
       };
+
+      if (process.env.NODE_ENV === 'development') {
+        console.log('[ProjectForm] Submitting data:', {
+          isEdit,
+          id: isEdit ? id : 'new',
+          transformedData: JSON.stringify(transformedData, null, 2),
+        });
+      }
 
       if (isEdit) {
         await projectsService.update(id, transformedData);
       } else {
         await projectsService.create(transformedData);
       }
+      
       router.push('/dashboard/projects');
-    } catch (error) {
+    } catch (error: unknown) {
       console.error('Error saving project:', error);
-      alert('Failed to save project');
+      
+      // Extract error message with full details
+      let errorMessage = 'Failed to save project';
+      if (error && typeof error === 'object' && 'response' in error) {
+        const axiosError = error as { 
+          response?: { 
+            data?: { 
+              message?: string | string[];
+              statusCode?: number;
+            };
+            status?: number;
+          };
+        };
+        
+        if (axiosError.response?.data) {
+          const errorData = axiosError.response.data;
+          console.error('[ProjectForm] Full error response:', JSON.stringify(errorData, null, 2));
+          
+          if (errorData.message) {
+            const message = errorData.message;
+            if (Array.isArray(message)) {
+              errorMessage = message.length > 0 
+                ? message.join('\n') 
+                : 'Validation failed';
+              // Log each validation error
+              message.forEach((msg, idx) => {
+                console.error(`[ProjectForm] Validation error ${idx + 1}:`, msg);
+              });
+            } else {
+              errorMessage = message;
+            }
+          } else {
+            errorMessage = `Validation failed (Status: ${axiosError.response.status || errorData.statusCode || 400})`;
+          }
+        }
+      } else if (error instanceof Error) {
+        errorMessage = error.message;
+      }
+      
+      alert(`Failed to save project:\n\n${errorMessage}`);
     } finally {
       setSaving(false);
     }
@@ -271,12 +393,12 @@ export default function ProjectFormPage() {
   const allSpecializations = useMemo(() => {
     return [...SPECIALIZATION_OPTIONS, ...customSpecializations];
   }, [customSpecializations]);
-  
-  // دمج Categories الثابتة مع التخصصات المضافة وإزالة التكرارات
+
+  // دمج Categories الصالحة (من الـ enum في الـ backend)
   const allFeatureCategories = useMemo(() => {
-    const combined = [...PROJECT_FEATURE_CATEGORIES, ...customSpecializations];
-    return [...new Set(combined)];
-  }, [customSpecializations]);
+    // استخدام القيم الصالحة من الـ enum فقط
+    return [...VALID_FEATURE_CATEGORIES];
+  }, []);
 
   // استخراج positions فريدة من Team members
   const uniqueTeamPositions = Array.from(
@@ -323,56 +445,6 @@ export default function ProjectFormPage() {
               {errors.subtitle && <p className="mt-1 text-sm text-red-600">{errors.subtitle.message}</p>}
             </div>
 
-            <div>
-              <label className="block text-sm font-medium text-gray-700">Category *</label>
-              {!showNewCategoryInput ? (
-                <div className="space-y-2">
-                  <select
-                    {...register('category')}
-                    className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-indigo-500"
-                  >
-                    <option value="">Select a category</option>
-                    {categories.map((category) => (
-                      <option key={category} value={category}>
-                        {category}
-                      </option>
-                    ))}
-                  </select>
-                  <button
-                    type="button"
-                    onClick={() => setShowNewCategoryInput(true)}
-                    className="text-sm text-indigo-600 hover:text-indigo-800"
-                  >
-                    + Add new category
-                  </button>
-                </div>
-              ) : (
-                <div className="space-y-2">
-                  <input
-                    {...register('category')}
-                    className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-indigo-500"
-                    placeholder="Enter new category"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowNewCategoryInput(false);
-                      setValue('category', '');
-                    }}
-                    className="text-sm text-gray-600 hover:text-gray-800"
-                  >
-                    Cancel
-                  </button>
-                </div>
-              )}
-              {errors.category && (
-                <p className="mt-1 text-sm text-red-600">{errors.category.message}</p>
-              )}
-              <p className="mt-1 text-xs text-gray-500">
-                A Service will be automatically created for this category if it doesn&apos;t exist
-              </p>
-            </div>
-
             <div className="sm:col-span-2">
               <label className="block text-sm font-medium text-gray-700">Image URL *</label>
               <input
@@ -402,13 +474,38 @@ export default function ProjectFormPage() {
                 className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-indigo-500"
               >
                 <option value="">Select a client</option>
-                {clients.map((client) => (
-                  <option key={client._id} value={client._id}>
+                {clients.filter(client => client._id).map((client, index) => (
+                  <option key={client._id || `client-${index}`} value={client._id}>
                     {client.name}
                   </option>
                 ))}
               </select>
               {errors.client && <p className="mt-1 text-sm text-red-600">{errors.client.message}</p>}
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700">Services</label>
+              <select
+                multiple
+                {...register('services')}
+                onChange={(e) => {
+                  const selectedOptions = Array.from(e.target.selectedOptions, option => option.value);
+                  setValue('services', selectedOptions);
+                }}
+                value={watch('services') || []}
+                className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-indigo-500 min-h-[100px]"
+                size={5}
+              >
+                {services.filter(service => service._id).map((service, index) => (
+                  <option key={service._id || `service-${index}`} value={service._id}>
+                    {service.category}
+                  </option>
+                ))}
+              </select>
+              <p className="mt-1 text-xs text-gray-500">
+                اضغط Ctrl (أو Cmd على Mac) لاختيار عدة خدمات. الخدمات اختيارية - يمكنك تركها فارغة.
+              </p>
+              {errors.services && <p className="mt-1 text-sm text-red-600">{errors.services.message}</p>}
             </div>
 
             <div>
@@ -614,14 +711,24 @@ export default function ProjectFormPage() {
                       <select
                         {...register(`features.${index}.category`)}
                         className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-indigo-500"
+                        disabled={allFeatureCategories.length === 0}
                       >
-                        <option value="">Select category</option>
+                        <option value="">
+                          {allFeatureCategories.length === 0 
+                            ? 'لا توجد فئات متاحة' 
+                            : 'اختر الفئة'}
+                        </option>
                         {allFeatureCategories.map((cat) => (
                           <option key={cat} value={cat}>
                             {cat}
                           </option>
                         ))}
                       </select>
+                      {allFeatureCategories.length === 0 && (
+                        <p className="mt-1 text-xs text-gray-500">
+                          لا توجد خدمات في النظام. يرجى إضافة خدمات من صفحة Services أولاً.
+                        </p>
+                      )}
                       {errors.features?.[index]?.category && (
                         <p className="mt-1 text-sm text-red-600">
                           {errors.features[index]?.category?.message}
