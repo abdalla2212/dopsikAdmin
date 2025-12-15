@@ -14,7 +14,7 @@ import {
   FileText,
   Menu,
   X,
-  ShieldCheck,
+  Settings,
 } from 'lucide-react';
 import { useState } from 'react';
 import { cn } from '@/lib/utils';
@@ -29,7 +29,7 @@ const navigation = [
   { name: 'Stories', href: '/dashboard/stories', icon: FileText },
   { name: 'Contact', href: '/dashboard/contact', icon: MessageSquare },
   { name: 'FAQ', href: '/dashboard/faq', icon: HelpCircle },
-  { name: 'Users', href: '/dashboard/users', icon: ShieldCheck },
+  { name: 'Site Settings', href: '/dashboard/site-settings', icon: Settings },
 ];
 
 export function Sidebar() {
