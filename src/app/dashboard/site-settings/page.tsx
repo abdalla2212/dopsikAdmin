@@ -55,11 +55,88 @@ const defaultPages: PageConfig[] = [
     name: 'Services',
     sections: [{ id: 'services', name: 'Services', visible: true, order: 0 }],
   },
+  {
+    route: '/about',
+    name: 'About Page',
+    sections: [
+      { id: 'hero', name: 'Hero', visible: true, order: 0 },
+      { id: 'behindScenes', name: 'Behind the Scenes', visible: true, order: 1 },
+      { id: 'testimonials', name: 'Testimonials', visible: true, order: 2 },
+      { id: 'trustedClients', name: 'Trusted Clients', visible: true, order: 3 },
+      { id: 'leadership', name: 'Leadership', visible: true, order: 4 },
+      { id: 'milestones', name: 'Milestones', visible: true, order: 5 },
+      { id: 'blog', name: 'Blog', visible: true, order: 6 },
+    ],
+  },
+  {
+    route: '/services/[id]',
+    name: 'Service Details',
+    sections: [
+      { id: 'hero', name: 'Hero', visible: true, order: 0 },
+      { id: 'clientCategories', name: 'Client Categories', visible: true, order: 1 },
+      { id: 'specialClients', name: 'Special Clients', visible: true, order: 2 },
+      { id: 'registerForm', name: 'Register Form', visible: true, order: 3 },
+    ],
+  },
+  {
+    route: '/projects/[id]',
+    name: 'Project Details',
+    sections: [
+      { id: 'hero', name: 'Hero', visible: true, order: 0 },
+      { id: 'projectFeatures', name: 'Project Features', visible: true, order: 1 },
+      { id: 'otherProjects', name: 'Other Projects', visible: true, order: 2 },
+    ],
+  },
+  {
+    route: '/clients/[id]',
+    name: 'Client Details',
+    sections: [
+      { id: 'hero', name: 'Hero', visible: true, order: 0 },
+      { id: 'clientDetails', name: 'Client Details', visible: true, order: 1 },
+      { id: 'stories', name: 'Stories', visible: true, order: 2 },
+      { id: 'services', name: 'Services', visible: true, order: 3 },
+      { id: 'registerForm', name: 'Register Form', visible: true, order: 4 },
+    ],
+  },
+  {
+    route: '/contact',
+    name: 'Contact',
+    sections: [
+      { id: 'hero', name: 'Hero', visible: true, order: 0 },
+      { id: 'intro', name: 'Intro', visible: true, order: 1 },
+      { id: 'contactForm', name: 'Contact Form', visible: true, order: 2 },
+      { id: 'contactInfo', name: 'Contact Info', visible: true, order: 3 },
+      { id: 'offices', name: 'Offices', visible: true, order: 4 },
+      { id: 'map', name: 'Map', visible: true, order: 5 },
+    ],
+  },
+  {
+    route: '/blog',
+    name: 'Blog',
+    sections: [
+      { id: 'hero', name: 'Hero', visible: true, order: 0 },
+      { id: 'blogContent', name: 'Blog Content', visible: true, order: 1 },
+    ],
+  },
+  {
+    route: '/blog/[id]',
+    name: 'Blog Post',
+    sections: [
+      { id: 'hero', name: 'Hero', visible: true, order: 0 },
+      { id: 'postContent', name: 'Post Content', visible: true, order: 1 },
+      { id: 'quote', name: 'Quote', visible: true, order: 2 },
+      { id: 'socialShare', name: 'Social Share', visible: true, order: 3 },
+      { id: 'sidebar', name: 'Sidebar (Similar Posts)', visible: true, order: 4 },
+      { id: 'relatedProjects', name: 'Related Projects', visible: true, order: 5 },
+    ],
+  },
 ];
 
 const normalizePages = (pages?: PageConfig[]): PageConfig[] => {
   const byRoute: Record<string, PageConfig> = {};
-  [...defaultPages, ...(pages || [])].forEach((page) => {
+
+  // أولاً: سجّل صفحات الديفولت كأساس
+  defaultPages.forEach((page) => {
     const safePage: PageConfig = {
       route: page.route,
       name: page.name,
@@ -76,6 +153,32 @@ const normalizePages = (pages?: PageConfig[]): PageConfig[] => {
     };
     byRoute[safePage.route] = safePage;
   });
+
+  // ثانياً: دمج إعدادات السيرفر مع الديفولت
+  (pages || []).forEach((page) => {
+    const base = byRoute[page.route];
+    const hasCustomSections = Array.isArray(page.sections) && page.sections.length > 0;
+
+    const sectionsSource = hasCustomSections ? page.sections! : base?.sections || page.sections || [];
+
+    const safePage: PageConfig = {
+      route: page.route,
+      name: page.name || base?.name || page.route,
+      sections: [...(sectionsSource || [])]
+        .map((s, idx) => ({
+          id: s.id,
+          name: s.name,
+          visible: s.visible !== false,
+          order: typeof s.order === 'number' ? s.order : idx,
+          data: s.data,
+        }))
+        .sort((a, b) => (a.order || 0) - (b.order || 0)),
+      staticContent: { ...(base?.staticContent || {}), ...(page.staticContent || {}) },
+    };
+
+    byRoute[safePage.route] = safePage;
+  });
+
   return Object.values(byRoute);
 };
 
@@ -139,18 +242,36 @@ export default function SiteSettingsPage() {
       const { type, selector, contentKey, text, html, src } = event.data;
       const key = contentKey || selector;
       if (type === 'contentUpdate' || type === 'mediaUpdate') {
+        // Check if it's a global key (footer.*, navbar.*)
+        const isGlobalKey = key.startsWith('footer.') || key.startsWith('navbar.');
+        
         setSettings((prev) => {
-          const pages = prev.pages.map((p) => {
-            if (p.route !== currentPage.route) return p;
-            const staticContent = { ...(p.staticContent || {}) };
+          let next: SiteSettings;
+          
+          if (isGlobalKey) {
+            // Save to global staticContent
+            const globalStaticContent = { ...(prev.staticContent || {}) };
             if (type === 'contentUpdate') {
-              staticContent[key] = { text, html };
+              globalStaticContent[key] = { text, html };
             } else if (type === 'mediaUpdate') {
-              staticContent[key] = { src, html };
+              globalStaticContent[key] = { src, html };
             }
-            return { ...p, staticContent };
-          });
-          const next = { ...prev, pages };
+            next = { ...prev, staticContent: globalStaticContent };
+          } else {
+            // Save to page-specific staticContent
+            const pages = prev.pages.map((p) => {
+              if (p.route !== currentPage.route) return p;
+              const staticContent = { ...(p.staticContent || {}) };
+              if (type === 'contentUpdate') {
+                staticContent[key] = { text, html };
+              } else if (type === 'mediaUpdate') {
+                staticContent[key] = { src, html };
+              }
+              return { ...p, staticContent };
+            });
+            next = { ...prev, pages };
+          }
+          
           // Auto-persist on each change
           persist(next);
           return next;
@@ -379,5 +500,6 @@ export default function SiteSettingsPage() {
     </div>
   );
 }
+
 
 
