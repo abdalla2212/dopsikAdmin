@@ -11,7 +11,13 @@ import {
   Save,
   X,
 } from 'lucide-react';
-import { siteSettingsService } from '@/lib/api-services';
+import {
+  siteSettingsService,
+  servicesService,
+  projectsService,
+  clientsService,
+  blogService,
+} from '@/lib/api-services';
 
 type PageSection = {
   id: string;
@@ -190,6 +196,12 @@ export default function SiteSettingsPage() {
   const [previewBase, setPreviewBase] = useState<string>(
     process.env.NEXT_PUBLIC_PREVIEW_URL || 'http://localhost:3000',
   );
+  const [dynamicIds, setDynamicIds] = useState<{
+    serviceId?: string;
+    projectId?: string;
+    clientId?: string;
+    blogId?: string;
+  }>({});
   const iframeRef = useRef<HTMLIFrameElement>(null);
 
   const currentPage = useMemo(() => {
@@ -213,6 +225,77 @@ export default function SiteSettingsPage() {
       }
     };
     load();
+  }, []);
+
+  // جلب IDs للصفحات الديناميكية
+  useEffect(() => {
+    const fetchDynamicIds = async () => {
+      try {
+        const [servicesRes, projectsRes, clientsRes, blogRes] = await Promise.allSettled([
+          servicesService.getAll({ limit: 1 }),
+          projectsService.getAll({ limit: 1 }),
+          clientsService.getAll(),
+          blogService.getAll({ limit: 1 }),
+        ]);
+
+        const ids: {
+          serviceId?: string;
+          projectId?: string;
+          clientId?: string;
+          blogId?: string;
+        } = {};
+
+        // جلب service ID
+        if (servicesRes.status === 'fulfilled') {
+          const services = Array.isArray(servicesRes.value)
+            ? servicesRes.value
+            : (servicesRes.value as { data?: unknown[] })?.data || [];
+          if (services.length > 0) {
+            const service = services[0] as { _id?: string; id?: string };
+            ids.serviceId = service._id || service.id;
+          }
+        }
+
+        // جلب project ID
+        if (projectsRes.status === 'fulfilled') {
+          const projects = Array.isArray(projectsRes.value)
+            ? projectsRes.value
+            : (projectsRes.value as { data?: unknown[] })?.data || [];
+          if (projects.length > 0) {
+            const project = projects[0] as { _id?: string; id?: string };
+            ids.projectId = project._id || project.id;
+          }
+        }
+
+        // جلب client ID
+        if (clientsRes.status === 'fulfilled') {
+          const clients = Array.isArray(clientsRes.value)
+            ? clientsRes.value
+            : (clientsRes.value as { data?: unknown[] })?.data || [];
+          if (clients.length > 0) {
+            const client = clients[0] as { _id?: string; id?: string };
+            ids.clientId = client._id || client.id;
+          }
+        }
+
+        // جلب blog ID
+        if (blogRes.status === 'fulfilled') {
+          const blogs = Array.isArray(blogRes.value)
+            ? blogRes.value
+            : (blogRes.value as { data?: unknown[] })?.data || [];
+          if (blogs.length > 0) {
+            const blog = blogs[0] as { _id?: string; id?: string };
+            ids.blogId = blog._id || blog.id;
+          }
+        }
+
+        setDynamicIds(ids);
+      } catch (error) {
+        console.warn('Failed to fetch dynamic IDs', error);
+      }
+    };
+
+    fetchDynamicIds();
   }, []);
 
   const buildPayload = (data: SiteSettings): SiteSettings => ({
@@ -347,7 +430,33 @@ export default function SiteSettingsPage() {
     );
   };
 
-  const previewUrl = `${previewBase}${currentPage?.route || '/'}?editMode=true`;
+  // بناء preview URL مع استبدال [id] بـ IDs حقيقية
+  const buildPreviewUrl = (route: string): string => {
+    let finalRoute = route;
+
+    // استبدال [id] بـ IDs حقيقية
+    if (route.includes('[id]')) {
+      if (route.startsWith('/services/')) {
+        finalRoute = dynamicIds.serviceId
+          ? route.replace('[id]', dynamicIds.serviceId)
+          : route;
+      } else if (route.startsWith('/projects/')) {
+        finalRoute = dynamicIds.projectId
+          ? route.replace('[id]', dynamicIds.projectId)
+          : route;
+      } else if (route.startsWith('/clients/')) {
+        finalRoute = dynamicIds.clientId
+          ? route.replace('[id]', dynamicIds.clientId)
+          : route;
+      } else if (route.startsWith('/blog/')) {
+        finalRoute = dynamicIds.blogId ? route.replace('[id]', dynamicIds.blogId) : route;
+      }
+    }
+
+    return `${previewBase}${finalRoute}?editMode=true`;
+  };
+
+  const previewUrl = buildPreviewUrl(currentPage?.route || '/');
 
   return (
     <div className="space-y-6">
@@ -369,13 +478,13 @@ export default function SiteSettingsPage() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="bg-white shadow rounded-lg p-4 space-y-4 lg:col-span-1">
+        <div className="bg-white shadow-lg rounded-xl p-6 space-y-6 lg:col-span-1">
           <div className="space-y-2">
-            <label className="text-sm font-medium text-gray-700">الصفحة</label>
+            <label className="text-sm font-semibold text-gray-700 block">الصفحة</label>
             <select
               value={currentPage?.route}
               onChange={(e) => setSelectedRoute(e.target.value)}
-              className="w-full border rounded-md px-3 py-2 text-gray-900"
+              className="w-full border-2 border-gray-200 rounded-lg px-4 py-2.5 text-gray-900 bg-white hover:border-indigo-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors"
             >
               {settings.pages.map((page) => (
                 <option key={page.route} value={page.route}>
@@ -385,72 +494,137 @@ export default function SiteSettingsPage() {
             </select>
           </div>
 
-          <div className="flex items-center justify-between">
-            <h2 className="text-lg font-semibold text-gray-900">سكاشن الصفحة</h2>
+          <div className="flex items-center justify-between pb-2 border-b border-gray-200">
+            <h2 className="text-xl font-bold text-gray-900">سكاشن الصفحة</h2>
             <button
               onClick={handleAdd}
-              className="inline-flex items-center text-sm text-indigo-600 hover:text-indigo-800"
+              className="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white text-sm font-medium rounded-lg hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 transition-all shadow-sm hover:shadow-md"
             >
-              <Plus className="h-4 w-4 mr-1" />
+              <Plus className="h-4 w-4" />
               إضافة سكشن
             </button>
           </div>
 
-          <div className="space-y-2">
-            {(currentPage?.sections || []).map((section) => (
-              <div
-                key={section.id}
-                className="flex items-center justify-between border rounded-md px-3 py-2"
-              >
-                <div>
-                  <div className="font-semibold text-gray-900">{section.name || section.id}</div>
-                  <div className="text-xs text-gray-500">order: {section.order}</div>
+          <div className="space-y-3 max-h-[600px] overflow-y-auto pr-2">
+            {(currentPage?.sections || [])
+              .sort((a, b) => (a.order || 0) - (b.order || 0))
+              .map((section, index) => (
+                <div
+                  key={section.id}
+                  className={`group relative bg-gradient-to-br ${
+                    section.visible === false
+                      ? 'from-gray-50 to-gray-100 border-gray-300 opacity-75'
+                      : 'from-white to-indigo-50/30 border-indigo-200'
+                  } border-2 rounded-xl p-4 shadow-sm hover:shadow-md transition-all duration-200`}
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2 mb-1.5">
+                        <span className="inline-flex items-center justify-center w-6 h-6 text-xs font-bold text-indigo-600 bg-indigo-100 rounded-full">
+                          {section.order ?? index}
+                        </span>
+                        <h3
+                          className={`font-semibold text-base truncate ${
+                            section.visible === false ? 'text-gray-500' : 'text-gray-900'
+                          }`}
+                        >
+                          {section.name || section.id}
+                        </h3>
+                      </div>
+                      <div className="flex items-center gap-2 mt-2">
+                        <span
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium ${
+                            section.visible === false
+                              ? 'bg-gray-200 text-gray-600'
+                              : 'bg-green-100 text-green-700'
+                          }`}
+                        >
+                          {section.visible === false ? (
+                            <>
+                              <EyeOff className="h-3 w-3" />
+                              مخفي
+                            </>
+                          ) : (
+                            <>
+                              <Eye className="h-3 w-3" />
+                              مرئي
+                            </>
+                          )}
+                        </span>
+                        <span className="text-xs text-gray-400 font-mono">{section.id}</span>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        onClick={() => handleMove(section.id, 'up')}
+                        className="p-2 rounded-lg hover:bg-indigo-100 text-gray-600 hover:text-indigo-700 transition-colors"
+                        title="نقل لأعلى"
+                        disabled={index === 0}
+                      >
+                        <ArrowUp
+                          className={`h-4 w-4 ${index === 0 ? 'opacity-30 cursor-not-allowed' : ''}`}
+                        />
+                      </button>
+                      <button
+                        onClick={() => handleMove(section.id, 'down')}
+                        className="p-2 rounded-lg hover:bg-indigo-100 text-gray-600 hover:text-indigo-700 transition-colors"
+                        title="نقل لأسفل"
+                        disabled={index === (currentPage?.sections?.length || 0) - 1}
+                      >
+                        <ArrowDown
+                          className={`h-4 w-4 ${
+                            index === (currentPage?.sections?.length || 0) - 1
+                              ? 'opacity-30 cursor-not-allowed'
+                              : ''
+                          }`}
+                        />
+                      </button>
+                      <button
+                        onClick={() => highlightInPreview(section.id)}
+                        className="p-2 rounded-lg hover:bg-blue-100 text-gray-600 hover:text-blue-700 transition-colors"
+                        title="إبراز في المعاينة"
+                      >
+                        <RefreshCw className="h-4 w-4" />
+                      </button>
+                      <button
+                        onClick={() => handleToggleVisibility(section.id)}
+                        className={`p-2 rounded-lg transition-colors ${
+                          section.visible === false
+                            ? 'hover:bg-green-100 text-gray-500 hover:text-green-700'
+                            : 'hover:bg-gray-100 text-gray-600 hover:text-gray-700'
+                        }`}
+                        title={section.visible === false ? 'إظهار' : 'إخفاء'}
+                      >
+                        {section.visible === false ? (
+                          <EyeOff className="h-4 w-4" />
+                        ) : (
+                          <Eye className="h-4 w-4" />
+                        )}
+                      </button>
+                      <button
+                        onClick={() => {
+                          if (confirm(`هل أنت متأكد من حذف "${section.name || section.id}"؟`)) {
+                            handleRemove(section.id);
+                          }
+                        }}
+                        className="p-2 rounded-lg hover:bg-red-100 text-red-500 hover:text-red-700 transition-colors"
+                        title="حذف"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
                 </div>
-                <div className="flex items-center space-x-2">
-                  <button
-                    onClick={() => handleMove(section.id, 'up')}
-                    className="p-1 rounded hover:bg-gray-100"
-                    title="Move up"
-                  >
-                    <ArrowUp className="h-4 w-4" />
-                  </button>
-                  <button
-                    onClick={() => handleMove(section.id, 'down')}
-                    className="p-1 rounded hover:bg-gray-100"
-                    title="Move down"
-                  >
-                    <ArrowDown className="h-4 w-4" />
-                  </button>
-                  <button
-                    onClick={() => highlightInPreview(section.id)}
-                    className="p-1 rounded hover:bg-gray-100"
-                    title="Highlight in preview"
-                  >
-                    <RefreshCw className="h-4 w-4" />
-                  </button>
-                  <button
-                    onClick={() => handleToggleVisibility(section.id)}
-                    className="p-1 rounded hover:bg-gray-100"
-                    title="Toggle visibility"
-                  >
-                    {section.visible === false ? (
-                      <EyeOff className="h-4 w-4 text-gray-500" />
-                    ) : (
-                      <Eye className="h-4 w-4 text-gray-700" />
-                    )}
-                  </button>
-                  <button
-                    onClick={() => handleRemove(section.id)}
-                    className="p-1 rounded hover:bg-red-50 text-red-600"
-                    title="Remove"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                </div>
-              </div>
-            ))}
+              ))}
             {currentPage?.sections?.length === 0 && (
-              <div className="text-sm text-gray-500">لا يوجد سكاشن مضافة لهذه الصفحة.</div>
+              <div className="text-center py-12 px-4">
+                <div className="inline-flex items-center justify-center w-16 h-16 bg-gray-100 rounded-full mb-4">
+                  <Plus className="h-8 w-8 text-gray-400" />
+                </div>
+                <p className="text-sm font-medium text-gray-500 mb-1">لا يوجد سكاشن مضافة</p>
+                <p className="text-xs text-gray-400">اضغط على "إضافة سكشن" لإضافة سكشن جديد</p>
+              </div>
             )}
           </div>
         </div>
