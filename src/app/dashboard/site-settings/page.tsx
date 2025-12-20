@@ -27,11 +27,28 @@ type PageSection = {
   data?: Record<string, unknown>;
 };
 
+type PageSEO = {
+  title?: string;
+  description?: string;
+  keywords?: string[];
+  ogImage?: string;
+  ogTitle?: string;
+  ogDescription?: string;
+  twitterCard?: string;
+  twitterTitle?: string;
+  twitterDescription?: string;
+  twitterImage?: string;
+  canonical?: string;
+  robotsIndex?: boolean;
+  robotsFollow?: boolean;
+};
+
 type PageConfig = {
   route: string;
   name: string;
   sections: PageSection[];
   staticContent?: Record<string, unknown>;
+  seo?: PageSEO;
 };
 
 type SiteSettings = {
@@ -298,33 +315,133 @@ export default function SiteSettingsPage() {
     fetchDynamicIds();
   }, []);
 
-  const buildPayload = (data: SiteSettings): SiteSettings => ({
-    ...data,
-    pages: data.pages.map((p) => ({
-      ...p,
-      sections: [...(p.sections || [])].sort((a, b) => (a.order ?? 999) - (b.order ?? 999)),
-    })),
-  });
+  const buildPayload = (data: SiteSettings): SiteSettings => {
+    const payload: SiteSettings = {
+      pages: data.pages.map((p) => ({
+        route: p.route,
+        name: p.name,
+        sections: [...(p.sections || [])].sort((a, b) => (a.order ?? 999) - (b.order ?? 999)),
+        staticContent: p.staticContent || {},
+      })),
+      staticContent: data.staticContent || {},
+    };
+    // Debug logging
+    const serviceDetailsPage = payload.pages.find(p => p.route === '/services/[id]');
+    if (serviceDetailsPage) {
+      const contentKeys = Object.keys(serviceDetailsPage.staticContent || {});
+      console.log('[SiteSettings] buildPayload - Service Details page has', contentKeys.length, 'keys:', contentKeys.slice(0, 10));
+    }
+    return payload;
+  };
 
   const persist = async (data: SiteSettings) => {
     setSaving(true);
     try {
       const payload = buildPayload(data);
-      await siteSettingsService.update(payload as unknown as Record<string, unknown>);
-    } catch (error) {
-      console.error('Auto-save failed', error);
+      console.log('[SiteSettings] Persisting - pages count:', payload.pages.length);
+      console.log('[SiteSettings] Persisting - global staticContent keys:', Object.keys(payload.staticContent || {}).length);
+      
+      // Log specific page content
+      const serviceDetailsPage = payload.pages.find(p => p.route === '/services/[id]');
+      if (serviceDetailsPage) {
+        const keys = Object.keys(serviceDetailsPage.staticContent || {});
+        console.log('[SiteSettings] Service Details staticContent keys:', keys);
+        // Log first few values
+        keys.slice(0, 3).forEach(key => {
+          const value = serviceDetailsPage.staticContent?.[key];
+          console.log(`[SiteSettings]   ${key}:`, typeof value === 'string' ? value.substring(0, 50) : value);
+        });
+      }
+      
+      const result = await siteSettingsService.update(payload as unknown as Record<string, unknown>);
+      console.log('[SiteSettings] ✅ Persist successful!');
+      
+      // Verify the save by checking the response
+      if (result && Array.isArray(result.pages)) {
+        const savedServiceDetails = result.pages.find((p: PageConfig) => p.route === '/services/[id]');
+        if (savedServiceDetails) {
+          const savedKeys = Object.keys(savedServiceDetails.staticContent || {});
+          console.log('[SiteSettings] ✅ Verified save - Service Details has', savedKeys.length, 'keys:', savedKeys.slice(0, 5));
+        } else {
+          console.warn('[SiteSettings] ⚠️ Service Details page not found in response');
+        }
+      } else {
+        console.warn('[SiteSettings] ⚠️ Response does not contain pages array');
+      }
+    } catch (error: unknown) {
+      console.error('[SiteSettings] ❌ Auto-save failed:', error);
+      
+      let errorMessage = 'فشل حفظ التعديلات.';
+      
+      if (error && typeof error === 'object' && 'response' in error) {
+        const axiosError = error as { response?: { data?: unknown; status?: number } };
+        if (axiosError.response?.status === 400) {
+          errorMessage = 'خطأ في البيانات المرسلة. الرجاء التحقق من البيانات.';
+          console.error('[SiteSettings] Validation error:', axiosError.response.data);
+        } else if (axiosError.response?.status === 401) {
+          errorMessage = 'غير مصرح لك. الرجاء تسجيل الدخول مرة أخرى.';
+        } else if (axiosError.response?.status === 403) {
+          errorMessage = 'ليس لديك صلاحية لتعديل الإعدادات.';
+        } else if (axiosError.response?.status) {
+          errorMessage = `خطأ من الخادم (${axiosError.response.status}). الرجاء المحاولة مرة أخرى.`;
+        }
+      } else if (error instanceof Error) {
+        console.error('[SiteSettings] Error message:', error.message);
+        console.error('[SiteSettings] Error stack:', error.stack);
+        errorMessage = `خطأ: ${error.message}`;
+      }
+      
+      // Show user-friendly error
+      alert(errorMessage);
     } finally {
       setSaving(false);
     }
   };
 
+  // Helper to match dynamic routes (e.g., /services/[id] matches /services/123)
+  const matchesRoute = (pageRoute: string, currentRoute: string): boolean => {
+    if (pageRoute === currentRoute) return true;
+    // Handle dynamic routes like /services/[id]
+    if (pageRoute.includes('[id]')) {
+      // Simple string matching: /services/[id] should match /services/anything
+      const basePath = pageRoute.split('[id]')[0];
+      const afterId = pageRoute.split('[id]')[1] || '';
+      // Check if currentRoute starts with basePath and ends with afterId
+      if (currentRoute.startsWith(basePath) && currentRoute.endsWith(afterId)) {
+        // Extract the ID part
+        const idPart = currentRoute.slice(basePath.length, afterId ? -afterId.length : undefined);
+        // ID should not be empty and should not contain slashes
+        return idPart.length > 0 && !idPart.includes('/');
+      }
+    }
+    return false;
+  };
+
   // Listen for updates from iframe (contentUpdate/mediaUpdate)
   useEffect(() => {
     const handler = (event: MessageEvent) => {
-      if (!event.data || !currentPage) return;
+      if (!event.data || !currentPage) {
+        console.warn('[SiteSettings] Missing event.data or currentPage:', { hasData: !!event.data, hasCurrentPage: !!currentPage });
+        return;
+      }
       const { type, selector, contentKey, text, html, src } = event.data;
       const key = contentKey || selector;
+      
+      if (!key) {
+        console.warn('[SiteSettings] No contentKey or selector in event:', event.data);
+        return;
+      }
+      
       if (type === 'contentUpdate' || type === 'mediaUpdate') {
+        console.log('[SiteSettings] Received update:', { 
+          type, 
+          key, 
+          currentPageRoute: currentPage.route,
+          selectedRoute: selectedRoute,
+          text: type === 'contentUpdate' ? text?.substring(0, 50) : undefined,
+          src: type === 'mediaUpdate' ? src : undefined,
+        });
+        
         // Check if it's a global key (footer.*, navbar.*)
         const isGlobalKey = key.startsWith('footer.') || key.startsWith('navbar.');
         
@@ -340,30 +457,62 @@ export default function SiteSettingsPage() {
               globalStaticContent[key] = { src, html };
             }
             next = { ...prev, staticContent: globalStaticContent };
+            console.log('[SiteSettings] Saved to global staticContent:', key, globalStaticContent[key]);
           } else {
             // Save to page-specific staticContent
+            // Find the page that matches the current route (handles dynamic routes)
+            let foundPage = false;
             const pages = prev.pages.map((p) => {
-              if (p.route !== currentPage.route) return p;
+              // Direct match or dynamic route match
+              const matches = p.route === currentPage.route || matchesRoute(p.route, currentPage.route);
+              if (!matches) return p;
+              foundPage = true;
               const staticContent = { ...(p.staticContent || {}) };
               if (type === 'contentUpdate') {
                 staticContent[key] = { text, html };
               } else if (type === 'mediaUpdate') {
                 staticContent[key] = { src, html };
               }
+              console.log('[SiteSettings] Saved to page:', p.route, 'key:', key, 'text:', text?.substring(0, 50) + '...', 'html:', html?.substring(0, 100) + '...');
               return { ...p, staticContent };
             });
-            next = { ...prev, pages };
+            
+            if (!foundPage) {
+              console.error('[SiteSettings] No matching page found for route:', currentPage.route, 'Available routes:', prev.pages.map(p => p.route));
+              // Fallback: try to find by selectedRoute
+              const fallbackPage = prev.pages.find(p => p.route === selectedRoute);
+              if (fallbackPage) {
+                console.log('[SiteSettings] Using fallback page:', fallbackPage.route);
+                const pagesWithFallback = prev.pages.map((p) => {
+                  if (p.route !== selectedRoute) return p;
+                  const staticContent = { ...(p.staticContent || {}) };
+                  if (type === 'contentUpdate') {
+                    staticContent[key] = { text, html };
+                  } else if (type === 'mediaUpdate') {
+                    staticContent[key] = { src, html };
+                  }
+                  return { ...p, staticContent };
+                });
+                next = { ...prev, pages: pagesWithFallback };
+              } else {
+                next = { ...prev, pages };
+              }
+            } else {
+              next = { ...prev, pages };
+            }
           }
           
           // Auto-persist on each change
-          persist(next);
+          persist(next).catch(err => {
+            console.error('[SiteSettings] Persist error:', err);
+          });
           return next;
         });
       }
     };
     window.addEventListener('message', handler);
     return () => window.removeEventListener('message', handler);
-  }, [currentPage]);
+  }, [currentPage, selectedRoute]);
 
   const updateSections = (updater: (sections: PageSection[]) => PageSection[]) => {
     if (!currentPage) return;
@@ -626,6 +775,245 @@ export default function SiteSettingsPage() {
                 <p className="text-xs text-gray-400">اضغط على "إضافة سكشن" لإضافة سكشن جديد</p>
               </div>
             )}
+          </div>
+
+          {/* SEO Settings */}
+          <div className="pt-6 border-t border-gray-200">
+            <h2 className="text-xl font-bold text-gray-900 mb-4">إعدادات SEO</h2>
+            <div className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Title
+                </label>
+                <input
+                  type="text"
+                  value={currentPage?.seo?.title || ''}
+                  onChange={(e) => {
+                    if (!currentPage) return;
+                    setSettings((prev) => ({
+                      ...prev,
+                      pages: prev.pages.map((p) =>
+                        p.route === currentPage.route
+                          ? {
+                              ...p,
+                              seo: { ...(p.seo || {}), title: e.target.value },
+                            }
+                          : p,
+                      ),
+                    }));
+                  }}
+                  className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm text-gray-900"
+                  placeholder="Page title"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Description
+                </label>
+                <textarea
+                  value={currentPage?.seo?.description || ''}
+                  onChange={(e) => {
+                    if (!currentPage) return;
+                    setSettings((prev) => ({
+                      ...prev,
+                      pages: prev.pages.map((p) =>
+                        p.route === currentPage.route
+                          ? {
+                              ...p,
+                              seo: { ...(p.seo || {}), description: e.target.value },
+                            }
+                          : p,
+                      ),
+                    }));
+                  }}
+                  rows={3}
+                  className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm text-gray-900"
+                  placeholder="Meta description"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Keywords (comma-separated)
+                </label>
+                <input
+                  type="text"
+                  value={currentPage?.seo?.keywords?.join(', ') || ''}
+                  onChange={(e) => {
+                    if (!currentPage) return;
+                    const keywords = e.target.value
+                      .split(',')
+                      .map((k) => k.trim())
+                      .filter(Boolean);
+                    setSettings((prev) => ({
+                      ...prev,
+                      pages: prev.pages.map((p) =>
+                        p.route === currentPage.route
+                          ? {
+                              ...p,
+                              seo: { ...(p.seo || {}), keywords },
+                            }
+                          : p,
+                      ),
+                    }));
+                  }}
+                  className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm text-gray-900"
+                  placeholder="keyword1, keyword2, keyword3"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  OG Image URL
+                </label>
+                <input
+                  type="text"
+                  value={currentPage?.seo?.ogImage || ''}
+                  onChange={(e) => {
+                    if (!currentPage) return;
+                    setSettings((prev) => ({
+                      ...prev,
+                      pages: prev.pages.map((p) =>
+                        p.route === currentPage.route
+                          ? {
+                              ...p,
+                              seo: { ...(p.seo || {}), ogImage: e.target.value },
+                            }
+                          : p,
+                      ),
+                    }));
+                  }}
+                  className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm text-gray-900"
+                  placeholder="https://example.com/og-image.jpg"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  OG Title
+                </label>
+                <input
+                  type="text"
+                  value={currentPage?.seo?.ogTitle || ''}
+                  onChange={(e) => {
+                    if (!currentPage) return;
+                    setSettings((prev) => ({
+                      ...prev,
+                      pages: prev.pages.map((p) =>
+                        p.route === currentPage.route
+                          ? {
+                              ...p,
+                              seo: { ...(p.seo || {}), ogTitle: e.target.value },
+                            }
+                          : p,
+                      ),
+                    }));
+                  }}
+                  className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm text-gray-900"
+                  placeholder="Open Graph title"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  OG Description
+                </label>
+                <textarea
+                  value={currentPage?.seo?.ogDescription || ''}
+                  onChange={(e) => {
+                    if (!currentPage) return;
+                    setSettings((prev) => ({
+                      ...prev,
+                      pages: prev.pages.map((p) =>
+                        p.route === currentPage.route
+                          ? {
+                              ...p,
+                              seo: { ...(p.seo || {}), ogDescription: e.target.value },
+                            }
+                          : p,
+                      ),
+                    }));
+                  }}
+                  rows={2}
+                  className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm text-gray-900"
+                  placeholder="Open Graph description"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Canonical URL
+                </label>
+                <input
+                  type="text"
+                  value={currentPage?.seo?.canonical || ''}
+                  onChange={(e) => {
+                    if (!currentPage) return;
+                    setSettings((prev) => ({
+                      ...prev,
+                      pages: prev.pages.map((p) =>
+                        p.route === currentPage.route
+                          ? {
+                              ...p,
+                              seo: { ...(p.seo || {}), canonical: e.target.value },
+                            }
+                          : p,
+                      ),
+                    }));
+                  }}
+                  className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm text-gray-900"
+                  placeholder="/page-url"
+                />
+              </div>
+
+              <div className="flex items-center space-x-4">
+                <label className="flex items-center">
+                  <input
+                    type="checkbox"
+                    checked={currentPage?.seo?.robotsIndex !== false}
+                    onChange={(e) => {
+                      if (!currentPage) return;
+                      setSettings((prev) => ({
+                        ...prev,
+                        pages: prev.pages.map((p) =>
+                          p.route === currentPage.route
+                            ? {
+                                ...p,
+                                seo: { ...(p.seo || {}), robotsIndex: e.target.checked },
+                              }
+                            : p,
+                        ),
+                      }));
+                    }}
+                    className="mr-2"
+                  />
+                  <span className="text-sm text-gray-700">Index</span>
+                </label>
+                <label className="flex items-center">
+                  <input
+                    type="checkbox"
+                    checked={currentPage?.seo?.robotsFollow !== false}
+                    onChange={(e) => {
+                      if (!currentPage) return;
+                      setSettings((prev) => ({
+                        ...prev,
+                        pages: prev.pages.map((p) =>
+                          p.route === currentPage.route
+                            ? {
+                                ...p,
+                                seo: { ...(p.seo || {}), robotsFollow: e.target.checked },
+                              }
+                            : p,
+                        ),
+                      }));
+                    }}
+                    className="mr-2"
+                  />
+                  <span className="text-sm text-gray-700">Follow</span>
+                </label>
+              </div>
+            </div>
           </div>
         </div>
 
