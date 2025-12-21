@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { clientsService } from '@/lib/api-services';
 import { Plus, Edit, Trash2 } from 'lucide-react';
 import Link from 'next/link';
+import { toastError, toastSuccess } from '@/lib/toast';
 
 interface Client {
   _id: string;
@@ -40,13 +41,14 @@ export default function ClientsPage() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm('Are you sure you want to delete this client?')) return;
+    if (!confirm('هل أنت متأكد من حذف هذا العميل؟')) return;
     try {
       await clientsService.delete(id);
+      toastSuccess('تم حذف العميل بنجاح');
       fetchClients();
     } catch (error) {
       console.error('Error deleting client:', error);
-      alert('Failed to delete client');
+      toastError('فشل حذف العميل');
     }
   };
 

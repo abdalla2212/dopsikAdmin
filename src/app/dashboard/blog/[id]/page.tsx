@@ -8,6 +8,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import TinyMCEEditor from '@/components/TinyMCEEditor';
 import { useAuthStore } from '@/lib/auth-store';
+import { toastError, toastSuccess } from '@/lib/toast';
 
 const multilingualTextSchema = z.object({
   en: z.string().min(1, 'English text is required'),
@@ -108,7 +109,7 @@ export default function BlogFormPage() {
       setValue('images', blog.images || []);
     } catch (error) {
       console.error('Error fetching blog:', error);
-      alert('Failed to load blog');
+      toastError('فشل تحميل المقال');
       router.push('/dashboard/blog');
     } finally {
       setLoading(false);
@@ -127,16 +128,18 @@ export default function BlogFormPage() {
 
       if (isEdit) {
         await blogService.update(id, blogData);
+        toastSuccess('تم تحديث المقال بنجاح');
       } else {
         await blogService.create(blogData);
+        toastSuccess('تم إنشاء المقال بنجاح');
       }
       router.push('/dashboard/blog');
     } catch (error: unknown) {
       console.error('Error saving blog:', error);
       const axiosError = error as { response?: { data?: { message?: string } } };
       const standardError = error as { message?: string };
-      const errorMessage = axiosError.response?.data?.message || standardError.message || 'Failed to save blog';
-      alert(errorMessage);
+      const errorMessage = axiosError.response?.data?.message || standardError.message || 'فشل حفظ المقال';
+      toastError(errorMessage);
     } finally {
       setSaving(false);
     }

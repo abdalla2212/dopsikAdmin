@@ -7,6 +7,7 @@ import { useForm, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Plus, Trash2, X } from 'lucide-react';
+import { toastError, toastSuccess } from '@/lib/toast';
 
 // القيم الصالحة للـ feature categories
 const VALID_FEATURE_CATEGORIES = [
@@ -229,7 +230,7 @@ export default function ProjectFormPage() {
       }
     } catch (error) {
       console.error('Error fetching project:', error);
-      alert('Failed to load project');
+      toastError('فشل تحميل المشروع');
       router.push('/dashboard/projects');
     } finally {
       setLoading(false);
@@ -295,8 +296,10 @@ export default function ProjectFormPage() {
 
       if (isEdit) {
         await projectsService.update(id, transformedData);
+        toastSuccess('تم تحديث المشروع بنجاح');
       } else {
         await projectsService.create(transformedData);
+        toastSuccess('تم إنشاء المشروع بنجاح');
       }
       
       router.push('/dashboard/projects');
@@ -341,7 +344,7 @@ export default function ProjectFormPage() {
         errorMessage = error.message;
       }
       
-      alert(`Failed to save project:\n\n${errorMessage}`);
+      toastError(`فشل حفظ المشروع:\n\n${errorMessage}`);
     } finally {
       setSaving(false);
     }

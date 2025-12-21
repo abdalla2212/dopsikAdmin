@@ -5,6 +5,7 @@ import Image from 'next/image';
 import { storiesService, servicesService } from '@/lib/api-services';
 import { Plus, Edit, Trash2 } from 'lucide-react';
 import Link from 'next/link';
+import { toastError, toastSuccess } from '@/lib/toast';
 
 interface Story {
   _id: string;
@@ -57,13 +58,14 @@ export default function StoriesPage() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm('Are you sure you want to delete this story?')) return;
+    if (!confirm('هل أنت متأكد من حذف هذه القصة؟')) return;
     try {
       await storiesService.delete(id);
+      toastSuccess('تم حذف القصة بنجاح');
       fetchData();
     } catch (error) {
       console.error('Error deleting story:', error);
-      alert('Failed to delete story');
+      toastError('فشل حذف القصة');
     }
   };
 

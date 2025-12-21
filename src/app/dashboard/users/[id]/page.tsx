@@ -6,6 +6,7 @@ import { usersService } from '@/lib/users.service';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
+import { toastError, toastSuccess } from '@/lib/toast';
 
 const userSchema = z.object({
   name: z.string().min(1, 'Name is required'),
@@ -53,7 +54,7 @@ export default function UserFormPage() {
       // Don't set password for edit mode
     } catch (error) {
       console.error('Error fetching user:', error);
-      alert('Failed to fetch user');
+      toastError('فشل جلب بيانات المستخدم');
       router.push('/dashboard/users');
     }
   };
@@ -74,20 +75,22 @@ export default function UserFormPage() {
 
       if (isEdit) {
         await usersService.update(id, submitData);
+        toastSuccess('تم تحديث المستخدم بنجاح');
       } else {
         // For new users, password is required
         if (!data.password || data.password.trim() === '') {
-          alert('Password is required for new users');
+          toastError('كلمة المرور مطلوبة للمستخدمين الجدد');
           return;
         }
         submitData.password = data.password;
         await usersService.create(submitData);
+        toastSuccess('تم إنشاء المستخدم بنجاح');
       }
       router.push('/dashboard/users');
     } catch (error: any) {
       console.error('Error saving user:', error);
-      const errorMessage = error.response?.data?.message || error.message || 'Failed to save user';
-      alert(errorMessage);
+      const errorMessage = error.response?.data?.message || error.message || 'فشل حفظ المستخدم';
+      toastError(errorMessage);
     }
   };
 

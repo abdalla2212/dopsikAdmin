@@ -18,6 +18,7 @@ import {
   clientsService,
   blogService,
 } from '@/lib/api-services';
+import { toastError, toastSuccess } from '@/lib/toast';
 
 type PageSection = {
   id: string;
@@ -529,7 +530,7 @@ export default function SiteSettingsPage() {
       }
       
       // Show user-friendly error
-      alert(errorMessage);
+      toastError(errorMessage);
     } finally {
       setSaving(false);
     }
@@ -697,9 +698,9 @@ export default function SiteSettingsPage() {
   const handleSave = async () => {
     try {
       await persist(settings);
-      alert('Saved site settings');
+      toastSuccess('تم حفظ إعدادات الموقع بنجاح');
     } catch {
-      alert('Saving failed');
+      toastError('فشل حفظ إعدادات الموقع');
     }
   };
 
@@ -707,9 +708,9 @@ export default function SiteSettingsPage() {
     if (!currentPage) return;
     try {
       await persist(settings);
-      alert('تم حفظ إعدادات SEO بنجاح');
+      toastSuccess('تم حفظ إعدادات SEO بنجاح');
     } catch {
-      alert('فشل حفظ إعدادات SEO');
+      toastError('فشل حفظ إعدادات SEO');
     }
   };
 

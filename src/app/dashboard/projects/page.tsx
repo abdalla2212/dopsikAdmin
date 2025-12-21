@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { projectsService } from '@/lib/api-services';
 import { Plus, Edit, Trash2, Search } from 'lucide-react';
 import Link from 'next/link';
+import { toastError, toastSuccess } from '@/lib/toast';
 
 interface Project {
   _id?: string;
@@ -73,13 +74,14 @@ export default function ProjectsPage() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm('Are you sure you want to delete this project?')) return;
+    if (!confirm('هل أنت متأكد من حذف هذا المشروع؟')) return;
     try {
       await projectsService.delete(id);
+      toastSuccess('تم حذف المشروع بنجاح');
       fetchProjects();
     } catch (error) {
       console.error('Error deleting project:', error);
-      alert('Failed to delete project');
+      toastError('فشل حذف المشروع');
     }
   };
 

@@ -6,6 +6,7 @@ import { storiesService, servicesService } from '@/lib/api-services';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
+import { toastError, toastSuccess } from '@/lib/toast';
 
 const storySchema = z.object({
   type: z.string().min(1, 'Type is required'),
@@ -79,13 +80,15 @@ export default function StoryFormPage() {
     try {
       if (isEdit) {
         await storiesService.update(id, data);
+        toastSuccess('تم تحديث القصة بنجاح');
       } else {
         await storiesService.create(data);
+        toastSuccess('تم إنشاء القصة بنجاح');
       }
       router.push('/dashboard/stories');
     } catch (error) {
       console.error('Error saving story:', error);
-      alert('Failed to save story');
+      toastError('فشل حفظ القصة');
     }
   };
 

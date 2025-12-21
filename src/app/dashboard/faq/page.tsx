@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { faqService } from '@/lib/api-services';
 import { Plus, Edit, Trash2 } from 'lucide-react';
 import Link from 'next/link';
+import { toastError, toastSuccess } from '@/lib/toast';
 
 interface FAQ {
   _id: string;
@@ -37,13 +38,14 @@ export default function FAQPage() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm('Are you sure you want to delete this FAQ?')) return;
+    if (!confirm('هل أنت متأكد من حذف هذا السؤال؟')) return;
     try {
       await faqService.delete(id);
+      toastSuccess('تم حذف السؤال بنجاح');
       fetchFAQs();
     } catch (error) {
       console.error('Error deleting FAQ:', error);
-      alert('Failed to delete FAQ');
+      toastError('فشل حذف السؤال');
     }
   };
 

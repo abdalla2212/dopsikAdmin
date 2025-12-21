@@ -6,6 +6,7 @@ import { faqService } from '@/lib/api-services';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
+import { toastError, toastSuccess } from '@/lib/toast';
 
 const multilingualTextSchema = z.object({
   en: z.string().min(1, 'English text is required'),
@@ -74,13 +75,15 @@ export default function FAQFormPage() {
     try {
       if (isEdit) {
         await faqService.update(id, data);
+        toastSuccess('تم تحديث السؤال بنجاح');
       } else {
         await faqService.create(data);
+        toastSuccess('تم إنشاء السؤال بنجاح');
       }
       router.push('/dashboard/faq');
     } catch (error) {
       console.error('Error saving FAQ:', error);
-      alert('Failed to save FAQ');
+      toastError('فشل حفظ السؤال');
     }
   };
 

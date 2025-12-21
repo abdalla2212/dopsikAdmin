@@ -8,6 +8,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import Link from 'next/link';
 import Image from 'next/image';
+import { toastError, toastSuccess } from '@/lib/toast';
 
 const multilingualTextSchema = z.object({
   en: z.string().min(1, 'English text is required'),
@@ -139,8 +140,10 @@ export default function ServiceFormPage() {
 
       if (isEdit) {
         await servicesService.update(id, cleanedData);
+        toastSuccess('تم تحديث الخدمة بنجاح');
       } else {
         await servicesService.create(cleanedData);
+        toastSuccess('تم إنشاء الخدمة بنجاح');
       }
       router.push('/dashboard/services');
     } catch (error) {
@@ -148,8 +151,8 @@ export default function ServiceFormPage() {
       const errorMessage = 
         (error as { response?: { data?: { message?: string } } })?.response?.data?.message || 
         (error as { message?: string })?.message || 
-        'Failed to save service';
-      alert(`Failed to save service: ${errorMessage}`);
+        'فشل حفظ الخدمة';
+      toastError(`فشل حفظ الخدمة: ${errorMessage}`);
     }
   };
 

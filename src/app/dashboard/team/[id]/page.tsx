@@ -7,6 +7,7 @@ import { useForm, useFieldArray, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Plus, X, Trash2, Check } from 'lucide-react';
+import { toastError, toastSuccess } from '@/lib/toast';
 
 const socialMediaSchema = z.object({
   platform: z.string().min(1, 'Platform is required'),
@@ -180,7 +181,7 @@ export default function TeamFormPage() {
     const item = socialMedia[index];
     
     if (!item?.platform || !item?.url) {
-      alert('Please fill in both platform and URL');
+      toastError('يرجى ملء المنصة والرابط');
       return;
     }
 
@@ -188,7 +189,7 @@ export default function TeamFormPage() {
     try {
       new URL(item.url);
     } catch {
-      alert('Please enter a valid URL');
+      toastError('يرجى إدخال رابط صحيح');
       return;
     }
 
@@ -204,9 +205,10 @@ export default function TeamFormPage() {
           socialMedia: currentData.socialMedia?.filter((sm: { platform: string; url: string }) => sm.platform && sm.url) || [],
         };
         await teamService.update(id, cleanedData);
+        toastSuccess('تم حفظ وسائل التواصل الاجتماعي بنجاح');
       } catch (error) {
         console.error('Error saving social media:', error);
-        alert('Failed to save social media');
+        toastError('فشل حفظ وسائل التواصل الاجتماعي');
       }
     }
   };
@@ -223,7 +225,7 @@ export default function TeamFormPage() {
     const skill = skills[index];
     
     if (!skill?.name || skill.percentage < 0 || skill.percentage > 100) {
-      alert('Please fill in skill name and percentage (0-100)');
+      toastError('يرجى ملء اسم المهارة والنسبة (0-100)');
       return;
     }
 
@@ -239,9 +241,10 @@ export default function TeamFormPage() {
           skills: currentData.skills?.filter((s: { name: string; percentage: number }) => s.name && s.percentage >= 0) || [],
         };
         await teamService.update(id, cleanedData);
+        toastSuccess('تم حفظ المهارة بنجاح');
       } catch (error) {
         console.error('Error saving skill:', error);
-        alert('Failed to save skill');
+        toastError('فشل حفظ المهارة');
       }
     }
   };
@@ -257,13 +260,15 @@ export default function TeamFormPage() {
 
       if (isEdit) {
         await teamService.update(id, cleanedData);
+        toastSuccess('تم تحديث عضو الفريق بنجاح');
       } else {
         await teamService.create(cleanedData);
+        toastSuccess('تم إنشاء عضو الفريق بنجاح');
       }
       router.push('/dashboard/team');
     } catch (error) {
       console.error('Error saving team member:', error);
-      alert('Failed to save team member');
+      toastError('فشل حفظ عضو الفريق');
     }
   };
 

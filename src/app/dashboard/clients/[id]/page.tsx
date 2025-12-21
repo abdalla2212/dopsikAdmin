@@ -8,6 +8,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import Image from 'next/image';
 import { ChevronDown, ChevronUp, X, Plus } from 'lucide-react';
+import { toastError, toastSuccess } from '@/lib/toast';
 
 const multilingualTextSchema = z.object({
   en: z.string().min(1, 'English text is required'),
@@ -260,13 +261,15 @@ export default function ClientFormPage() {
       
       if (isEdit) {
         await clientsService.update(id, submitData);
+        toastSuccess('تم تحديث العميل بنجاح');
       } else {
         await clientsService.create(submitData);
+        toastSuccess('تم إنشاء العميل بنجاح');
       }
       router.push('/dashboard/clients');
     } catch (error) {
       console.error('Error saving client:', error);
-      alert('Failed to save client');
+      toastError('فشل حفظ العميل');
     } finally {
       setSaving(false);
     }

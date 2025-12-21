@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { teamService } from '@/lib/api-services';
 import { Plus, Edit, Trash2 } from 'lucide-react';
 import Link from 'next/link';
+import { toastError, toastSuccess } from '@/lib/toast';
 
 interface TeamMember {
   _id: string;
@@ -41,13 +42,14 @@ export default function TeamPage() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm('Are you sure you want to delete this team member?')) return;
+    if (!confirm('هل أنت متأكد من حذف عضو الفريق هذا؟')) return;
     try {
       await teamService.delete(id);
+      toastSuccess('تم حذف عضو الفريق بنجاح');
       fetchMembers();
     } catch (error) {
       console.error('Error deleting team member:', error);
-      alert('Failed to delete team member');
+      toastError('فشل حذف عضو الفريق');
     }
   };
 

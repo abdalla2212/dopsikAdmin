@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { blogService } from '@/lib/api-services';
 import { Plus, Edit, Trash2, Search, Eye } from 'lucide-react';
 import Link from 'next/link';
+import { toastError, toastSuccess } from '@/lib/toast';
 
 interface BlogPost {
   _id?: string;
@@ -70,13 +71,14 @@ export default function BlogPage() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm('Are you sure you want to delete this blog?')) return;
+    if (!confirm('هل أنت متأكد من حذف هذا المقال؟')) return;
     try {
       await blogService.delete(id);
+      toastSuccess('تم حذف المقال بنجاح');
       fetchBlogs();
     } catch (error) {
       console.error('Error deleting blog:', error);
-      alert('Failed to delete blog');
+      toastError('فشل حذف المقال');
     }
   };
 

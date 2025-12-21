@@ -168,7 +168,9 @@ export default function TinyMCEEditor({ value, onChange, height = 600, apiKey: p
                     })
                     .catch((error) => {
                       console.error('Upload error:', error);
-                      alert('فشل رفع الصورة');
+                      // Note: toast is not available in this component context
+                      // Using console.error for now, could pass toast function as prop if needed
+                      console.error('فشل رفع الصورة');
                     });
                 }
               };

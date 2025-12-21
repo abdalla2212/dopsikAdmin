@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { usersService } from '@/lib/users.service';
 import { Plus, Edit, Trash2 } from 'lucide-react';
 import Link from 'next/link';
+import { toastError, toastSuccess } from '@/lib/toast';
 
 interface User {
   _id: string;
@@ -30,20 +31,21 @@ export default function UsersPage() {
       setUsers(Array.isArray(data) ? data : []);
     } catch (error) {
       console.error('Error fetching users:', error);
-      alert('Failed to fetch users. Make sure you have admin permissions.');
+      toastError('فشل جلب المستخدمين. تأكد من أن لديك صلاحيات المدير.');
     } finally {
       setLoading(false);
     }
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm('Are you sure you want to delete this user?')) return;
+    if (!confirm('هل أنت متأكد من حذف هذا المستخدم؟')) return;
     try {
       await usersService.delete(id);
+      toastSuccess('تم حذف المستخدم بنجاح');
       fetchUsers();
     } catch (error) {
       console.error('Error deleting user:', error);
-      alert('Failed to delete user');
+      toastError('فشل حذف المستخدم');
     }
   };
 
