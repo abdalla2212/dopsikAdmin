@@ -27,16 +27,21 @@ type PageSection = {
   data?: Record<string, unknown>;
 };
 
+type MultilingualText = {
+  en: string;
+  ar: string;
+};
+
 type PageSEO = {
-  title?: string;
-  description?: string;
-  keywords?: string[];
+  title?: MultilingualText | string;
+  description?: MultilingualText | string;
+  keywords?: (MultilingualText | string)[];
   ogImage?: string;
-  ogTitle?: string;
-  ogDescription?: string;
+  ogTitle?: MultilingualText | string;
+  ogDescription?: MultilingualText | string;
   twitterCard?: string;
-  twitterTitle?: string;
-  twitterDescription?: string;
+  twitterTitle?: MultilingualText | string;
+  twitterDescription?: MultilingualText | string;
   twitterImage?: string;
   canonical?: string;
   robotsIndex?: boolean;
@@ -155,6 +160,26 @@ const defaultPages: PageConfig[] = [
   },
 ];
 
+// Helper function to convert string to MultilingualText format
+const stringToMultilingual = (value: string | undefined): { en: string; ar: string } | undefined => {
+  if (!value) return undefined;
+  return { en: value, ar: value };
+};
+
+// Helper function to convert MultilingualText to object (for editing)
+const multilingualToObject = (value: { en: string; ar: string } | string | undefined): { en: string; ar: string } => {
+  if (!value) return { en: '', ar: '' };
+  if (typeof value === 'string') return { en: value, ar: value };
+  return { en: value.en || '', ar: value.ar || '' };
+};
+
+// Helper function to convert MultilingualText to string (for display)
+const multilingualToString = (value: { en: string; ar: string } | string | undefined): string => {
+  if (!value) return '';
+  if (typeof value === 'string') return value;
+  return value.en || value.ar || '';
+};
+
 const normalizePages = (pages?: PageConfig[]): PageConfig[] => {
   const byRoute: Record<string, PageConfig> = {};
 
@@ -173,6 +198,7 @@ const normalizePages = (pages?: PageConfig[]): PageConfig[] => {
         }))
         .sort((a, b) => (a.order || 0) - (b.order || 0)),
       staticContent: page.staticContent || {},
+      seo: page.seo,
     };
     byRoute[safePage.route] = safePage;
   });
@@ -183,6 +209,30 @@ const normalizePages = (pages?: PageConfig[]): PageConfig[] => {
     const hasCustomSections = Array.isArray(page.sections) && page.sections.length > 0;
 
     const sectionsSource = hasCustomSections ? page.sections! : base?.sections || page.sections || [];
+
+    // Normalize SEO: keep MultilingualText format for editing
+    let normalizedSEO: PageSEO | undefined;
+    if (page.seo) {
+      normalizedSEO = {
+        title: page.seo.title ? multilingualToObject(page.seo.title as any) : undefined,
+        description: page.seo.description ? multilingualToObject(page.seo.description as any) : undefined,
+        keywords: Array.isArray(page.seo.keywords)
+          ? page.seo.keywords.map((kw: any) => multilingualToObject(kw))
+          : [],
+        ogImage: page.seo.ogImage,
+        ogTitle: page.seo.ogTitle ? multilingualToObject(page.seo.ogTitle as any) : undefined,
+        ogDescription: page.seo.ogDescription ? multilingualToObject(page.seo.ogDescription as any) : undefined,
+        twitterCard: page.seo.twitterCard,
+        twitterTitle: page.seo.twitterTitle ? multilingualToObject(page.seo.twitterTitle as any) : undefined,
+        twitterDescription: page.seo.twitterDescription ? multilingualToObject(page.seo.twitterDescription as any) : undefined,
+        twitterImage: page.seo.twitterImage,
+        canonical: page.seo.canonical,
+        robotsIndex: page.seo.robotsIndex !== false,
+        robotsFollow: page.seo.robotsFollow !== false,
+      };
+    } else if (base?.seo) {
+      normalizedSEO = base.seo;
+    }
 
     const safePage: PageConfig = {
       route: page.route,
@@ -197,6 +247,7 @@ const normalizePages = (pages?: PageConfig[]): PageConfig[] => {
         }))
         .sort((a, b) => (a.order || 0) - (b.order || 0)),
       staticContent: { ...(base?.staticContent || {}), ...(page.staticContent || {}) },
+      seo: normalizedSEO,
     };
 
     byRoute[safePage.route] = safePage;
@@ -210,9 +261,23 @@ export default function SiteSettingsPage() {
   const [selectedRoute, setSelectedRoute] = useState<string>('/');
   const [loading, setLoading] = useState<boolean>(false);
   const [saving, setSaving] = useState<boolean>(false);
-  const [previewBase, setPreviewBase] = useState<string>(
-    process.env.NEXT_PUBLIC_PREVIEW_URL || 'http://localhost:3000',
-  );
+  // تحديد رابط المعاينة حسب البيئة
+  const getDefaultPreviewUrl = (): string => {
+    // إذا كان هناك متغير بيئة محدد، استخدمه
+    if (process.env.NEXT_PUBLIC_PREVIEW_URL) {
+      return process.env.NEXT_PUBLIC_PREVIEW_URL;
+    }
+    
+    // في بيئة الإنتاج، استخدم رابط الإنتاج
+    if (process.env.NODE_ENV === 'production') {
+      return 'https://dopsik-frontend.vercel.app';
+    }
+    
+    // في التطوير، استخدم localhost
+    return 'http://localhost:3000';
+  };
+
+  const [previewBase, setPreviewBase] = useState<string>(getDefaultPreviewUrl());
   const [dynamicIds, setDynamicIds] = useState<{
     serviceId?: string;
     projectId?: string;
@@ -224,6 +289,39 @@ export default function SiteSettingsPage() {
   const currentPage = useMemo(() => {
     return settings.pages.find((p) => p.route === selectedRoute) || settings.pages[0];
   }, [settings.pages, selectedRoute]);
+
+  // حساب Canonical URL الافتراضي بناءً على الصفحة الديناميكية
+  const getDefaultCanonicalUrl = (route: string): string => {
+    if (!route) return '';
+    
+    // إذا كانت الصفحة ديناميكية، استبدل [id] بـ ID حقيقي
+    if (route.includes('[id]')) {
+      if (route.startsWith('/services/')) {
+        return dynamicIds.serviceId
+          ? route.replace('[id]', dynamicIds.serviceId)
+          : route;
+      } else if (route.startsWith('/projects/')) {
+        return dynamicIds.projectId
+          ? route.replace('[id]', dynamicIds.projectId)
+          : route;
+      } else if (route.startsWith('/clients/')) {
+        return dynamicIds.clientId
+          ? route.replace('[id]', dynamicIds.clientId)
+          : route;
+      } else if (route.startsWith('/blog/')) {
+        return dynamicIds.blogId
+          ? route.replace('[id]', dynamicIds.blogId)
+          : route;
+      }
+    }
+    
+    // للصفحات العادية، استخدم الـ route كما هو
+    return route;
+  };
+
+  const defaultCanonicalUrl = useMemo(() => {
+    return currentPage ? getDefaultCanonicalUrl(currentPage.route) : '';
+  }, [currentPage, dynamicIds]);
 
   useEffect(() => {
     const load = async () => {
@@ -315,18 +413,56 @@ export default function SiteSettingsPage() {
     fetchDynamicIds();
   }, []);
 
-  const buildPayload = (data: SiteSettings): SiteSettings => {
-    const payload: SiteSettings = {
-      pages: data.pages.map((p) => ({
-        route: p.route,
-        name: p.name,
-        sections: [...(p.sections || [])].sort((a, b) => (a.order ?? 999) - (b.order ?? 999)),
-        staticContent: p.staticContent || {},
-      })),
+  const buildPayload = (data: SiteSettings): Record<string, unknown> => {
+    const payload = {
+      pages: data.pages.map((p) => {
+        // Convert SEO to MultilingualText format for backend
+        let seoPayload: Record<string, unknown> | undefined;
+        if (p.seo) {
+          // استخدام القيمة الافتراضية لـ Canonical URL إذا لم تكن موجودة
+          const canonicalUrl = p.seo.canonical || getDefaultCanonicalUrl(p.route);
+          
+          // Helper to ensure MultilingualText format
+          const ensureMultilingual = (value: MultilingualText | string | undefined): { en: string; ar: string } | undefined => {
+            if (!value) return undefined;
+            if (typeof value === 'string') return { en: value, ar: value };
+            return value;
+          };
+          
+          seoPayload = {
+            title: ensureMultilingual(p.seo.title as any),
+            description: ensureMultilingual(p.seo.description as any),
+            keywords: Array.isArray(p.seo.keywords) && p.seo.keywords.length > 0
+              ? p.seo.keywords.map((kw: any) => {
+                  if (typeof kw === 'string') return { en: kw, ar: kw };
+                  return kw;
+                }).filter((kw): kw is { en: string; ar: string } => kw !== undefined)
+              : undefined,
+            ogImage: p.seo.ogImage,
+            ogTitle: ensureMultilingual(p.seo.ogTitle as any),
+            ogDescription: ensureMultilingual(p.seo.ogDescription as any),
+            twitterCard: p.seo.twitterCard,
+            twitterTitle: ensureMultilingual(p.seo.twitterTitle as any),
+            twitterDescription: ensureMultilingual(p.seo.twitterDescription as any),
+            twitterImage: p.seo.twitterImage,
+            canonical: canonicalUrl || undefined,
+            robotsIndex: p.seo.robotsIndex !== false,
+            robotsFollow: p.seo.robotsFollow !== false,
+          };
+        }
+
+        return {
+          route: p.route,
+          name: p.name,
+          sections: [...(p.sections || [])].sort((a, b) => (a.order ?? 999) - (b.order ?? 999)),
+          staticContent: p.staticContent || {},
+          seo: seoPayload,
+        };
+      }),
       staticContent: data.staticContent || {},
     };
     // Debug logging
-    const serviceDetailsPage = payload.pages.find(p => p.route === '/services/[id]');
+    const serviceDetailsPage = payload.pages.find((p: PageConfig) => p.route === '/services/[id]');
     if (serviceDetailsPage) {
       const contentKeys = Object.keys(serviceDetailsPage.staticContent || {});
       console.log('[SiteSettings] buildPayload - Service Details page has', contentKeys.length, 'keys:', contentKeys.slice(0, 10));
@@ -338,11 +474,12 @@ export default function SiteSettingsPage() {
     setSaving(true);
     try {
       const payload = buildPayload(data);
-      console.log('[SiteSettings] Persisting - pages count:', payload.pages.length);
+      const pagesArray = payload.pages as PageConfig[];
+      console.log('[SiteSettings] Persisting - pages count:', pagesArray.length);
       console.log('[SiteSettings] Persisting - global staticContent keys:', Object.keys(payload.staticContent || {}).length);
       
       // Log specific page content
-      const serviceDetailsPage = payload.pages.find(p => p.route === '/services/[id]');
+      const serviceDetailsPage = pagesArray.find((p: PageConfig) => p.route === '/services/[id]');
       if (serviceDetailsPage) {
         const keys = Object.keys(serviceDetailsPage.staticContent || {});
         console.log('[SiteSettings] Service Details staticContent keys:', keys);
@@ -353,7 +490,7 @@ export default function SiteSettingsPage() {
         });
       }
       
-      const result = await siteSettingsService.update(payload as unknown as Record<string, unknown>);
+      const result = await siteSettingsService.update(payload);
       console.log('[SiteSettings] ✅ Persist successful!');
       
       // Verify the save by checking the response
@@ -563,6 +700,16 @@ export default function SiteSettingsPage() {
       alert('Saved site settings');
     } catch {
       alert('Saving failed');
+    }
+  };
+
+  const handleSaveSEO = async () => {
+    if (!currentPage) return;
+    try {
+      await persist(settings);
+      alert('تم حفظ إعدادات SEO بنجاح');
+    } catch {
+      alert('فشل حفظ إعدادات SEO');
     }
   };
 
@@ -776,91 +923,255 @@ export default function SiteSettingsPage() {
               </div>
             )}
           </div>
+        </div>
+
+        <div className="lg:col-span-2 space-y-6">
+          {/* Live Preview */}
+          <div className="bg-white shadow rounded-lg p-4">
+            <div className="flex items-center justify-between mb-3">
+              <div>
+                <h2 className="text-lg font-semibold text-gray-900">معاينة لايف</h2>
+                <p className="text-sm text-gray-600">
+                  أي عنوان أو صورة داخل الـ iframe قابل للتعديل مباشرة.
+                </p>
+              </div>
+              <div className="flex items-center space-x-2">
+                <input
+                  value={previewBase}
+                  onChange={(e) => setPreviewBase(e.target.value)}
+                  className="border rounded-md px-2 py-1 text-sm text-gray-900 w-64"
+                  placeholder="Preview base URL"
+                />
+                <button
+                  onClick={reloadPreview}
+                  className="inline-flex items-center px-3 py-1.5 border rounded-md text-sm hover:bg-gray-50"
+                >
+                  <RefreshCw className="h-4 w-4 mr-1" />
+                  Reload
+                </button>
+              </div>
+            </div>
+
+            <div className="rounded-md overflow-hidden border">
+              <iframe
+                ref={iframeRef}
+                src={previewUrl}
+                className="w-full min-h-[600px]"
+                title="Page preview"
+              />
+            </div>
+            <p className="mt-2 text-sm text-gray-500">
+              أثناء المعاينة: اضغط على النص لتعديله، أو على الصور لتغيير الـ URL مباشرة.
+            </p>
+          </div>
 
           {/* SEO Settings */}
-          <div className="pt-6 border-t border-gray-200">
+          <div className="bg-white shadow rounded-lg p-6">
             <h2 className="text-xl font-bold text-gray-900 mb-4">إعدادات SEO</h2>
             <div className="space-y-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
                   Title
                 </label>
-                <input
-                  type="text"
-                  value={currentPage?.seo?.title || ''}
-                  onChange={(e) => {
-                    if (!currentPage) return;
-                    setSettings((prev) => ({
-                      ...prev,
-                      pages: prev.pages.map((p) =>
-                        p.route === currentPage.route
-                          ? {
-                              ...p,
-                              seo: { ...(p.seo || {}), title: e.target.value },
-                            }
-                          : p,
-                      ),
-                    }));
-                  }}
-                  className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm text-gray-900"
-                  placeholder="Page title"
-                />
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div>
+                    <label className="block text-xs text-gray-500 mb-1">English</label>
+                    <input
+                      type="text"
+                      value={multilingualToObject(currentPage?.seo?.title as any).en}
+                      onChange={(e) => {
+                        if (!currentPage) return;
+                        const current = multilingualToObject(currentPage?.seo?.title as any);
+                        setSettings((prev) => ({
+                          ...prev,
+                          pages: prev.pages.map((p) =>
+                            p.route === currentPage.route
+                              ? {
+                                  ...p,
+                                  seo: { ...(p.seo || {}), title: { ...current, en: e.target.value } },
+                                }
+                              : p,
+                          ),
+                        }));
+                      }}
+                      className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm text-gray-900"
+                      placeholder="Page title (English)"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs text-gray-500 mb-1">العربية</label>
+                    <input
+                      type="text"
+                      value={multilingualToObject(currentPage?.seo?.title as any).ar}
+                      onChange={(e) => {
+                        if (!currentPage) return;
+                        const current = multilingualToObject(currentPage?.seo?.title as any);
+                        setSettings((prev) => ({
+                          ...prev,
+                          pages: prev.pages.map((p) =>
+                            p.route === currentPage.route
+                              ? {
+                                  ...p,
+                                  seo: { ...(p.seo || {}), title: { ...current, ar: e.target.value } },
+                                }
+                              : p,
+                          ),
+                        }));
+                      }}
+                      dir="rtl"
+                      className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm text-gray-900"
+                      placeholder="عنوان الصفحة (عربي)"
+                    />
+                  </div>
+                </div>
               </div>
 
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
                   Description
                 </label>
-                <textarea
-                  value={currentPage?.seo?.description || ''}
-                  onChange={(e) => {
-                    if (!currentPage) return;
-                    setSettings((prev) => ({
-                      ...prev,
-                      pages: prev.pages.map((p) =>
-                        p.route === currentPage.route
-                          ? {
-                              ...p,
-                              seo: { ...(p.seo || {}), description: e.target.value },
-                            }
-                          : p,
-                      ),
-                    }));
-                  }}
-                  rows={3}
-                  className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm text-gray-900"
-                  placeholder="Meta description"
-                />
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div>
+                    <label className="block text-xs text-gray-500 mb-1">English</label>
+                    <textarea
+                      value={multilingualToObject(currentPage?.seo?.description as any).en}
+                      onChange={(e) => {
+                        if (!currentPage) return;
+                        const current = multilingualToObject(currentPage?.seo?.description as any);
+                        setSettings((prev) => ({
+                          ...prev,
+                          pages: prev.pages.map((p) =>
+                            p.route === currentPage.route
+                              ? {
+                                  ...p,
+                                  seo: { ...(p.seo || {}), description: { ...current, en: e.target.value } },
+                                }
+                              : p,
+                          ),
+                        }));
+                      }}
+                      rows={3}
+                      className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm text-gray-900"
+                      placeholder="Meta description (English)"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs text-gray-500 mb-1">العربية</label>
+                    <textarea
+                      value={multilingualToObject(currentPage?.seo?.description as any).ar}
+                      onChange={(e) => {
+                        if (!currentPage) return;
+                        const current = multilingualToObject(currentPage?.seo?.description as any);
+                        setSettings((prev) => ({
+                          ...prev,
+                          pages: prev.pages.map((p) =>
+                            p.route === currentPage.route
+                              ? {
+                                  ...p,
+                                  seo: { ...(p.seo || {}), description: { ...current, ar: e.target.value } },
+                                }
+                              : p,
+                          ),
+                        }));
+                      }}
+                      dir="rtl"
+                      rows={3}
+                      className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm text-gray-900"
+                      placeholder="وصف الصفحة (عربي)"
+                    />
+                  </div>
+                </div>
               </div>
 
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
                   Keywords (comma-separated)
                 </label>
-                <input
-                  type="text"
-                  value={currentPage?.seo?.keywords?.join(', ') || ''}
-                  onChange={(e) => {
-                    if (!currentPage) return;
-                    const keywords = e.target.value
-                      .split(',')
-                      .map((k) => k.trim())
-                      .filter(Boolean);
-                    setSettings((prev) => ({
-                      ...prev,
-                      pages: prev.pages.map((p) =>
-                        p.route === currentPage.route
-                          ? {
-                              ...p,
-                              seo: { ...(p.seo || {}), keywords },
-                            }
-                          : p,
-                      ),
-                    }));
-                  }}
-                  className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm text-gray-900"
-                  placeholder="keyword1, keyword2, keyword3"
-                />
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div>
+                    <label className="block text-xs text-gray-500 mb-1">English</label>
+                    <input
+                      type="text"
+                      value={
+                        Array.isArray(currentPage?.seo?.keywords)
+                          ? currentPage.seo.keywords
+                              .map((kw: any) => multilingualToString(kw))
+                              .filter(Boolean)
+                              .join(', ')
+                          : ''
+                      }
+                      onChange={(e) => {
+                        if (!currentPage) return;
+                        const keywords = e.target.value
+                          .split(',')
+                          .map((k) => k.trim())
+                          .filter(Boolean)
+                          .map((k) => ({ en: k, ar: k }));
+                        setSettings((prev) => ({
+                          ...prev,
+                          pages: prev.pages.map((p) =>
+                            p.route === currentPage.route
+                              ? {
+                                  ...p,
+                                  seo: { ...(p.seo || {}), keywords },
+                                }
+                              : p,
+                          ),
+                        }));
+                      }}
+                      className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm text-gray-900"
+                      placeholder="keyword1, keyword2, keyword3"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs text-gray-500 mb-1">العربية</label>
+                    <input
+                      type="text"
+                      value={
+                        Array.isArray(currentPage?.seo?.keywords)
+                          ? currentPage.seo.keywords
+                              .map((kw: any) => {
+                                const obj = multilingualToObject(kw);
+                                return obj.ar;
+                              })
+                              .filter(Boolean)
+                              .join(', ')
+                          : ''
+                      }
+                      onChange={(e) => {
+                        if (!currentPage) return;
+                        const arKeywords = e.target.value
+                          .split(',')
+                          .map((k) => k.trim())
+                          .filter(Boolean);
+                        const currentKeywords = Array.isArray(currentPage?.seo?.keywords)
+                          ? currentPage.seo.keywords
+                          : [];
+                        const keywords = arKeywords.map((arKw, idx) => {
+                          const existing = currentKeywords[idx];
+                          if (existing && typeof existing === 'object' && 'en' in existing) {
+                            return { ...existing, ar: arKw };
+                          }
+                          return { en: arKw, ar: arKw };
+                        });
+                        setSettings((prev) => ({
+                          ...prev,
+                          pages: prev.pages.map((p) =>
+                            p.route === currentPage.route
+                              ? {
+                                  ...p,
+                                  seo: { ...(p.seo || {}), keywords },
+                                }
+                              : p,
+                          ),
+                        }));
+                      }}
+                      dir="rtl"
+                      className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm text-gray-900"
+                      placeholder="كلمة1، كلمة2، كلمة3"
+                    />
+                  </div>
+                </div>
               </div>
 
               <div>
@@ -893,78 +1204,174 @@ export default function SiteSettingsPage() {
                 <label className="block text-sm font-medium text-gray-700 mb-1">
                   OG Title
                 </label>
-                <input
-                  type="text"
-                  value={currentPage?.seo?.ogTitle || ''}
-                  onChange={(e) => {
-                    if (!currentPage) return;
-                    setSettings((prev) => ({
-                      ...prev,
-                      pages: prev.pages.map((p) =>
-                        p.route === currentPage.route
-                          ? {
-                              ...p,
-                              seo: { ...(p.seo || {}), ogTitle: e.target.value },
-                            }
-                          : p,
-                      ),
-                    }));
-                  }}
-                  className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm text-gray-900"
-                  placeholder="Open Graph title"
-                />
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div>
+                    <label className="block text-xs text-gray-500 mb-1">English</label>
+                    <input
+                      type="text"
+                      value={multilingualToObject(currentPage?.seo?.ogTitle as any).en}
+                      onChange={(e) => {
+                        if (!currentPage) return;
+                        const current = multilingualToObject(currentPage?.seo?.ogTitle as any);
+                        setSettings((prev) => ({
+                          ...prev,
+                          pages: prev.pages.map((p) =>
+                            p.route === currentPage.route
+                              ? {
+                                  ...p,
+                                  seo: { ...(p.seo || {}), ogTitle: { ...current, en: e.target.value } },
+                                }
+                              : p,
+                          ),
+                        }));
+                      }}
+                      className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm text-gray-900"
+                      placeholder="Open Graph title (English)"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs text-gray-500 mb-1">العربية</label>
+                    <input
+                      type="text"
+                      value={multilingualToObject(currentPage?.seo?.ogTitle as any).ar}
+                      onChange={(e) => {
+                        if (!currentPage) return;
+                        const current = multilingualToObject(currentPage?.seo?.ogTitle as any);
+                        setSettings((prev) => ({
+                          ...prev,
+                          pages: prev.pages.map((p) =>
+                            p.route === currentPage.route
+                              ? {
+                                  ...p,
+                                  seo: { ...(p.seo || {}), ogTitle: { ...current, ar: e.target.value } },
+                                }
+                              : p,
+                          ),
+                        }));
+                      }}
+                      dir="rtl"
+                      className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm text-gray-900"
+                      placeholder="عنوان Open Graph (عربي)"
+                    />
+                  </div>
+                </div>
               </div>
 
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
                   OG Description
                 </label>
-                <textarea
-                  value={currentPage?.seo?.ogDescription || ''}
-                  onChange={(e) => {
-                    if (!currentPage) return;
-                    setSettings((prev) => ({
-                      ...prev,
-                      pages: prev.pages.map((p) =>
-                        p.route === currentPage.route
-                          ? {
-                              ...p,
-                              seo: { ...(p.seo || {}), ogDescription: e.target.value },
-                            }
-                          : p,
-                      ),
-                    }));
-                  }}
-                  rows={2}
-                  className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm text-gray-900"
-                  placeholder="Open Graph description"
-                />
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div>
+                    <label className="block text-xs text-gray-500 mb-1">English</label>
+                    <textarea
+                      value={multilingualToObject(currentPage?.seo?.ogDescription as any).en}
+                      onChange={(e) => {
+                        if (!currentPage) return;
+                        const current = multilingualToObject(currentPage?.seo?.ogDescription as any);
+                        setSettings((prev) => ({
+                          ...prev,
+                          pages: prev.pages.map((p) =>
+                            p.route === currentPage.route
+                              ? {
+                                  ...p,
+                                  seo: { ...(p.seo || {}), ogDescription: { ...current, en: e.target.value } },
+                                }
+                              : p,
+                          ),
+                        }));
+                      }}
+                      rows={2}
+                      className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm text-gray-900"
+                      placeholder="Open Graph description (English)"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs text-gray-500 mb-1">العربية</label>
+                    <textarea
+                      value={multilingualToObject(currentPage?.seo?.ogDescription as any).ar}
+                      onChange={(e) => {
+                        if (!currentPage) return;
+                        const current = multilingualToObject(currentPage?.seo?.ogDescription as any);
+                        setSettings((prev) => ({
+                          ...prev,
+                          pages: prev.pages.map((p) =>
+                            p.route === currentPage.route
+                              ? {
+                                  ...p,
+                                  seo: { ...(p.seo || {}), ogDescription: { ...current, ar: e.target.value } },
+                                }
+                              : p,
+                          ),
+                        }));
+                      }}
+                      dir="rtl"
+                      rows={2}
+                      className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm text-gray-900"
+                      placeholder="وصف Open Graph (عربي)"
+                    />
+                  </div>
+                </div>
               </div>
 
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
                   Canonical URL
                 </label>
-                <input
-                  type="text"
-                  value={currentPage?.seo?.canonical || ''}
-                  onChange={(e) => {
-                    if (!currentPage) return;
-                    setSettings((prev) => ({
-                      ...prev,
-                      pages: prev.pages.map((p) =>
-                        p.route === currentPage.route
-                          ? {
-                              ...p,
-                              seo: { ...(p.seo || {}), canonical: e.target.value },
-                            }
-                          : p,
-                      ),
-                    }));
-                  }}
-                  className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm text-gray-900"
-                  placeholder="/page-url"
-                />
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    value={currentPage?.seo?.canonical || ''}
+                    onChange={(e) => {
+                      if (!currentPage) return;
+                      setSettings((prev) => ({
+                        ...prev,
+                        pages: prev.pages.map((p) =>
+                          p.route === currentPage.route
+                            ? {
+                                ...p,
+                                seo: { ...(p.seo || {}), canonical: e.target.value },
+                              }
+                            : p,
+                        ),
+                      }));
+                    }}
+                    className="flex-1 border border-gray-300 rounded-md px-3 py-2 text-sm text-gray-900"
+                    placeholder={defaultCanonicalUrl || '/page-url'}
+                  />
+                  {defaultCanonicalUrl && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!currentPage) return;
+                        setSettings((prev) => ({
+                          ...prev,
+                          pages: prev.pages.map((p) =>
+                            p.route === currentPage.route
+                              ? {
+                                  ...p,
+                                  seo: { ...(p.seo || {}), canonical: defaultCanonicalUrl },
+                                }
+                              : p,
+                          ),
+                        }));
+                      }}
+                      className="px-3 py-2 text-xs bg-indigo-100 text-indigo-700 rounded-md hover:bg-indigo-200 transition-colors"
+                      title="استخدام القيمة الافتراضية"
+                    >
+                      استخدام الافتراضي
+                    </button>
+                  )}
+                </div>
+                {defaultCanonicalUrl && (
+                  <p className="mt-1 text-xs text-gray-500">
+                    {currentPage?.seo?.canonical ? (
+                      <>القيمة الحالية: <span className="font-mono">{currentPage.seo.canonical}</span></>
+                    ) : (
+                      <>القيمة الافتراضية: <span className="font-mono">{defaultCanonicalUrl}</span> (سيتم استخدامها عند الحفظ)</>
+                    )}
+                  </p>
+                )}
               </div>
 
               <div className="flex items-center space-x-4">
@@ -1013,46 +1420,19 @@ export default function SiteSettingsPage() {
                   <span className="text-sm text-gray-700">Follow</span>
                 </label>
               </div>
-            </div>
-          </div>
-        </div>
 
-        <div className="bg-white shadow rounded-lg p-4 lg:col-span-2">
-          <div className="flex items-center justify-between mb-3">
-            <div>
-              <h2 className="text-lg font-semibold text-gray-900">معاينة لايف</h2>
-              <p className="text-sm text-gray-600">
-                أي عنوان أو صورة داخل الـ iframe قابل للتعديل مباشرة.
-              </p>
-            </div>
-            <div className="flex items-center space-x-2">
-              <input
-                value={previewBase}
-                onChange={(e) => setPreviewBase(e.target.value)}
-                className="border rounded-md px-2 py-1 text-sm text-gray-900 w-64"
-                placeholder="Preview base URL"
-              />
-              <button
-                onClick={reloadPreview}
-                className="inline-flex items-center px-3 py-1.5 border rounded-md text-sm hover:bg-gray-50"
-              >
-                <RefreshCw className="h-4 w-4 mr-1" />
-                Reload
-              </button>
+              <div className="pt-4 border-t border-gray-200">
+                <button
+                  onClick={handleSaveSEO}
+                  disabled={saving}
+                  className="w-full inline-flex items-center justify-center px-4 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700 disabled:opacity-60 disabled:cursor-not-allowed transition-colors"
+                >
+                  <Save className="h-4 w-4 mr-2" />
+                  {saving ? 'جاري الحفظ...' : 'حفظ إعدادات SEO'}
+                </button>
+              </div>
             </div>
           </div>
-
-          <div className="rounded-md overflow-hidden border">
-            <iframe
-              ref={iframeRef}
-              src={previewUrl}
-              className="w-full min-h-[600px]"
-              title="Page preview"
-            />
-          </div>
-          <p className="mt-2 text-sm text-gray-500">
-            أثناء المعاينة: اضغط على النص لتعديله، أو على الصور لتغيير الـ URL مباشرة.
-          </p>
         </div>
       </div>
 

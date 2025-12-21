@@ -335,6 +335,7 @@ export default function TeamFormPage() {
               </div>
             </div>
           </div>
+          </div>
         </div>
 
         {/* Social Media Section */}
