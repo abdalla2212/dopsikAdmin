@@ -270,3 +270,26 @@ export const siteSettingsService = {
   },
 };
 
+// Users API
+export const usersService = {
+  getAll: async () => {
+    const response = await api.get('/users');
+    return unwrap(response);
+  },
+  getById: async (id: string) => {
+    const response = await api.get(`/users/${id}`);
+    return unwrap(response);
+  },
+  create: async (data: Record<string, unknown>) => {
+    const response = await api.post('/users', data);
+    return unwrap(response);
+  },
+  update: async (id: string, data: Record<string, unknown>) => {
+    const response = await api.put(`/users/${id}`, data);
+    return unwrap(response);
+  },
+  delete: async (id: string) => {
+    await api.delete(`/users/${id}`);
+  },
+};
+
