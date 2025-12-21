@@ -9,10 +9,15 @@ import { z } from 'zod';
 import TinyMCEEditor from '@/components/TinyMCEEditor';
 import { useAuthStore } from '@/lib/auth-store';
 
+const multilingualTextSchema = z.object({
+  en: z.string().min(1, 'English text is required'),
+  ar: z.string().min(1, 'Arabic text is required'),
+});
+
 const blogSchema = z.object({
-  title: z.string().min(1, 'Title is required'),
-  excerpt: z.string().min(1, 'Excerpt is required'),
-  content: z.string().min(1, 'Content is required'),
+  title: multilingualTextSchema,
+  excerpt: multilingualTextSchema,
+  content: multilingualTextSchema,
   category: z.string().min(1, 'Category is required'),
   date: z.string().min(1, 'Date is required'),
   readTime: z.string().min(1, 'Read time is required'),
@@ -78,9 +83,24 @@ export default function BlogFormPage() {
       setLoading(true);
       const blog = await blogService.getById(id);
       
-      setValue('title', blog.title || '');
-      setValue('excerpt', blog.excerpt || '');
-      setValue('content', blog.content || '');
+      // Handle multilingual fields
+      if (typeof blog.title === 'object' && blog.title !== null && ('en' in blog.title || 'ar' in blog.title)) {
+        setValue('title', blog.title as { en: string; ar: string });
+      } else if (typeof blog.title === 'string') {
+        setValue('title', { en: blog.title, ar: blog.title });
+      }
+      
+      if (typeof blog.excerpt === 'object' && blog.excerpt !== null && ('en' in blog.excerpt || 'ar' in blog.excerpt)) {
+        setValue('excerpt', blog.excerpt as { en: string; ar: string });
+      } else if (typeof blog.excerpt === 'string') {
+        setValue('excerpt', { en: blog.excerpt, ar: blog.excerpt });
+      }
+      
+      if (typeof blog.content === 'object' && blog.content !== null && ('en' in blog.content || 'ar' in blog.content)) {
+        setValue('content', blog.content as { en: string; ar: string });
+      } else if (typeof blog.content === 'string') {
+        setValue('content', { en: blog.content, ar: blog.content });
+      }
       setValue('category', blog.category || '');
       setValue('date', blog.date ? new Date(blog.date).toISOString().split('T')[0] : '');
       setValue('readTime', blog.readTime || '5 minutes');
@@ -144,32 +164,69 @@ export default function BlogFormPage() {
             Article Information
           </h2>
 
-          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
-            <div className="sm:col-span-2">
+          <div className="grid grid-cols-1 gap-6">
+            <div className="space-y-4">
               <label className="block text-sm font-medium text-gray-700">
                 Title *
               </label>
-              <input
-                {...register('title')}
-                className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-indigo-500"
-              />
-              {errors.title && (
-                <p className="mt-1 text-sm text-red-600">{errors.title.message}</p>
-              )}
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="block text-xs text-gray-500 mb-1">English *</label>
+                  <input
+                    {...register('title.en')}
+                    className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-indigo-500"
+                    placeholder="Article Title (English)"
+                  />
+                  {errors.title?.en && (
+                    <p className="mt-1 text-sm text-red-600">{errors.title.en.message}</p>
+                  )}
+                </div>
+                <div>
+                  <label className="block text-xs text-gray-500 mb-1">العربية *</label>
+                  <input
+                    {...register('title.ar')}
+                    dir="rtl"
+                    className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-indigo-500"
+                    placeholder="عنوان المقال (عربي)"
+                  />
+                  {errors.title?.ar && (
+                    <p className="mt-1 text-sm text-red-600">{errors.title.ar.message}</p>
+                  )}
+                </div>
+              </div>
             </div>
 
-            <div className="sm:col-span-2">
+            <div className="space-y-4">
               <label className="block text-sm font-medium text-gray-700">
                 Excerpt *
               </label>
-              <textarea
-                {...register('excerpt')}
-                rows={3}
-                className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-indigo-500"
-              />
-              {errors.excerpt && (
-                <p className="mt-1 text-sm text-red-600">{errors.excerpt.message}</p>
-              )}
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="block text-xs text-gray-500 mb-1">English *</label>
+                  <textarea
+                    {...register('excerpt.en')}
+                    rows={3}
+                    className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-indigo-500"
+                    placeholder="Article Excerpt (English)"
+                  />
+                  {errors.excerpt?.en && (
+                    <p className="mt-1 text-sm text-red-600">{errors.excerpt.en.message}</p>
+                  )}
+                </div>
+                <div>
+                  <label className="block text-xs text-gray-500 mb-1">العربية *</label>
+                  <textarea
+                    {...register('excerpt.ar')}
+                    dir="rtl"
+                    rows={3}
+                    className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-indigo-500"
+                    placeholder="ملخص المقال (عربي)"
+                  />
+                  {errors.excerpt?.ar && (
+                    <p className="mt-1 text-sm text-red-600">{errors.excerpt.ar.message}</p>
+                  )}
+                </div>
+              </div>
             </div>
 
             <div>
@@ -237,16 +294,45 @@ export default function BlogFormPage() {
           <h2 className="text-xl font-semibold text-gray-900 border-b pb-2">
             Content
           </h2>
-          <div>
-            <TinyMCEEditor
-              value={content || ''}
-              onChange={(value) => setValue('content', value)}
-              height={600}
-              apiKey={apiKey}
-            />
-            {errors.content && (
-              <p className="mt-2 text-sm text-red-600">{errors.content.message}</p>
-            )}
+          <div className="space-y-6">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">English Content *</label>
+              <TinyMCEEditor
+                value={typeof content === 'object' && content !== null ? (content as { en?: string; ar?: string }).en || '' : (typeof content === 'string' ? content : '')}
+                onChange={(value) => {
+                  const currentContent = watch('content');
+                  if (typeof currentContent === 'object' && currentContent !== null) {
+                    setValue('content', { ...currentContent as { en: string; ar: string }, en: value });
+                  } else {
+                    setValue('content', { en: value, ar: '' });
+                  }
+                }}
+                height={400}
+                apiKey={apiKey}
+              />
+              {errors.content?.en && (
+                <p className="mt-2 text-sm text-red-600">{errors.content.en.message}</p>
+              )}
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">المحتوى العربي *</label>
+              <TinyMCEEditor
+                value={typeof content === 'object' && content !== null ? (content as { en?: string; ar?: string }).ar || '' : ''}
+                onChange={(value) => {
+                  const currentContent = watch('content');
+                  if (typeof currentContent === 'object' && currentContent !== null) {
+                    setValue('content', { ...currentContent as { en: string; ar: string }, ar: value });
+                  } else {
+                    setValue('content', { en: '', ar: value });
+                  }
+                }}
+                height={400}
+                apiKey={apiKey}
+              />
+              {errors.content?.ar && (
+                <p className="mt-2 text-sm text-red-600">{errors.content.ar.message}</p>
+              )}
+            </div>
           </div>
         </div>
 

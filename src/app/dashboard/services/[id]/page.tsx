@@ -9,9 +9,16 @@ import { z } from 'zod';
 import Link from 'next/link';
 import Image from 'next/image';
 
+const multilingualTextSchema = z.object({
+  en: z.string().min(1, 'English text is required'),
+  ar: z.string().min(1, 'Arabic text is required'),
+});
+
 const serviceSchema = z.object({
   category: z.string().min(1, 'Category is required'),
-  longDescription: z.string().optional(),
+  name: multilingualTextSchema.optional(),
+  description: multilingualTextSchema.optional(),
+  longDescription: multilingualTextSchema.optional(),
   videoUrl: z.union([
     z.string().url('Must be a valid URL'),
     z.literal(''),
@@ -64,7 +71,17 @@ export default function ServiceFormPage() {
     try {
       const service = await servicesService.getById(id);
       Object.keys(service).forEach((key) => {
-        setValue(key as keyof ServiceForm, service[key]);
+        if (key === 'name' || key === 'description' || key === 'longDescription') {
+          // Handle multilingual fields
+          const value = service[key];
+          if (typeof value === 'object' && value !== null && ('en' in value || 'ar' in value)) {
+            setValue(key as keyof ServiceForm, value as { en: string; ar: string });
+          } else if (typeof value === 'string') {
+            setValue(key as keyof ServiceForm, { en: value, ar: value } as any);
+          }
+        } else {
+          setValue(key as keyof ServiceForm, service[key]);
+        }
       });
     } catch (error) {
       console.error('Error fetching service:', error);
@@ -104,9 +121,15 @@ export default function ServiceFormPage() {
         order: data.order ?? 0,
       };
 
-      // Only include longDescription if it has a value
-      if (data.longDescription && data.longDescription.trim()) {
-        cleanedData.longDescription = data.longDescription.trim();
+      // Handle multilingual fields
+      if (data.name) {
+        cleanedData.name = data.name;
+      }
+      if (data.description) {
+        cleanedData.description = data.description;
+      }
+      if (data.longDescription) {
+        cleanedData.longDescription = data.longDescription;
       }
 
       // Only include videoUrl if it's a valid non-empty URL
@@ -134,20 +157,65 @@ export default function ServiceFormPage() {
     <div className="space-y-6">
       <h1 className="text-3xl font-bold text-gray-900">{isEdit ? 'Edit Service' : 'New Service'}</h1>
       <form onSubmit={handleSubmit(onSubmit)} className="bg-white shadow rounded-lg p-6 space-y-6">
-        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
-          <div>
-            <label className="block text-sm font-medium text-gray-700">Category *</label>
-            <input {...register('category')} className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2" />
-            {errors.category && <p className="mt-1 text-sm text-red-600">{errors.category.message}</p>}
+        <div className="grid grid-cols-1 gap-6">
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
+            <div>
+              <label className="block text-sm font-medium text-gray-700">Category *</label>
+              <input {...register('category')} className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2" />
+              {errors.category && <p className="mt-1 text-sm text-red-600">{errors.category.message}</p>}
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700">Order</label>
+              <input {...register('order', { valueAsNumber: true })} type="number" className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2" />
+            </div>
           </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700">Order</label>
-            <input {...register('order', { valueAsNumber: true })} type="number" className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2" />
+          
+          <div className="space-y-4">
+            <label className="block text-sm font-medium text-gray-700">Name</label>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label className="block text-xs text-gray-500 mb-1">English</label>
+                <input {...register('name.en')} className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2" placeholder="Service Name (English)" />
+                {errors.name?.en && <p className="mt-1 text-sm text-red-600">{errors.name.en.message}</p>}
+              </div>
+              <div>
+                <label className="block text-xs text-gray-500 mb-1">العربية</label>
+                <input {...register('name.ar')} dir="rtl" className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2" placeholder="اسم الخدمة (عربي)" />
+                {errors.name?.ar && <p className="mt-1 text-sm text-red-600">{errors.name.ar.message}</p>}
+              </div>
+            </div>
           </div>
-          <div className="sm:col-span-2">
+
+          <div className="space-y-4">
+            <label className="block text-sm font-medium text-gray-700">Description</label>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label className="block text-xs text-gray-500 mb-1">English</label>
+                <textarea {...register('description.en')} rows={4} className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2" placeholder="Service Description (English)" />
+                {errors.description?.en && <p className="mt-1 text-sm text-red-600">{errors.description.en.message}</p>}
+              </div>
+              <div>
+                <label className="block text-xs text-gray-500 mb-1">العربية</label>
+                <textarea {...register('description.ar')} dir="rtl" rows={4} className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2" placeholder="وصف الخدمة (عربي)" />
+                {errors.description?.ar && <p className="mt-1 text-sm text-red-600">{errors.description.ar.message}</p>}
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-4">
             <label className="block text-sm font-medium text-gray-700">Long Description</label>
-            <textarea {...register('longDescription')} rows={6} className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2" />
-            {errors.longDescription && <p className="mt-1 text-sm text-red-600">{errors.longDescription.message}</p>}
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label className="block text-xs text-gray-500 mb-1">English</label>
+                <textarea {...register('longDescription.en')} rows={6} className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2" placeholder="Long Description (English)" />
+                {errors.longDescription?.en && <p className="mt-1 text-sm text-red-600">{errors.longDescription.en.message}</p>}
+              </div>
+              <div>
+                <label className="block text-xs text-gray-500 mb-1">العربية</label>
+                <textarea {...register('longDescription.ar')} dir="rtl" rows={6} className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2" placeholder="الوصف الطويل (عربي)" />
+                {errors.longDescription?.ar && <p className="mt-1 text-sm text-red-600">{errors.longDescription.ar.message}</p>}
+              </div>
+            </div>
           </div>
           <div className="sm:col-span-2">
             <label className="block text-sm font-medium text-gray-700">Video URL</label>

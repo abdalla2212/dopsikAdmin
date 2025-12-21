@@ -18,6 +18,11 @@ const VALID_FEATURE_CATEGORIES = [
   'UI/UX design',
 ];
 
+const multilingualTextSchema = z.object({
+  en: z.string().min(1, 'English text is required'),
+  ar: z.string().min(1, 'Arabic text is required'),
+});
+
 const projectFeatureSchema = z.object({
   category: z.enum([VALID_FEATURE_CATEGORIES[0], ...VALID_FEATURE_CATEGORIES.slice(1)] as [string, ...string[]], {
     message: 'Category must be one of the valid feature categories',
@@ -25,13 +30,15 @@ const projectFeatureSchema = z.object({
   type: z.enum(['image', 'video']),
   count: z.number().min(1, 'Count must be at least 1'),
   mediaUrls: z.array(z.string().url('Must be a valid URL')),
+  title: multilingualTextSchema.optional(),
+  description: multilingualTextSchema.optional(),
 });
 
 const projectSchema = z.object({
-  name: z.string().min(1, 'Title is required'),
-  subtitle: z.string().optional(),
+  name: multilingualTextSchema,
+  subtitle: multilingualTextSchema.optional(),
   image: z.string().url('Must be a valid URL'),
-  description: z.string().min(1, 'Description is required'),
+  description: multilingualTextSchema,
   client: z.string().min(1, 'Client is required'),
   services: z.array(z.string()).optional(),
   date: z.string().min(1, 'Date is required'),
@@ -195,6 +202,15 @@ export default function ProjectFormPage() {
               return String(s);
             });
             setValue('services', serviceIds);
+          }
+        } else if (key === 'name' || key === 'subtitle' || key === 'description') {
+          // Handle multilingual fields
+          const value = project[key];
+          if (typeof value === 'object' && value !== null && ('en' in value || 'ar' in value)) {
+            setValue(key as keyof ProjectForm, value as { en: string; ar: string });
+          } else if (typeof value === 'string') {
+            // Backward compatibility: if it's a string, set both languages to the same value
+            setValue(key as keyof ProjectForm, { en: value, ar: value } as any);
           }
         } else if (key !== 'service' && key !== 'category') {
           setValue(key as keyof ProjectForm, project[key]);
@@ -426,23 +442,55 @@ export default function ProjectFormPage() {
         <div className="bg-white shadow rounded-lg p-6 space-y-6">
           <h2 className="text-xl font-semibold text-gray-900 border-b pb-2">Project Details</h2>
           
-          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
-            <div>
+          <div className="grid grid-cols-1 gap-6">
+            <div className="space-y-4">
               <label className="block text-sm font-medium text-gray-700">Title *</label>
-              <input
-                {...register('name')}
-                className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-indigo-500"
-              />
-              {errors.name && <p className="mt-1 text-sm text-red-600">{errors.name.message}</p>}
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="block text-xs text-gray-500 mb-1">English *</label>
+                  <input
+                    {...register('name.en')}
+                    className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-indigo-500"
+                    placeholder="Project Title (English)"
+                  />
+                  {errors.name?.en && <p className="mt-1 text-sm text-red-600">{errors.name.en.message}</p>}
+                </div>
+                <div>
+                  <label className="block text-xs text-gray-500 mb-1">العربية *</label>
+                  <input
+                    {...register('name.ar')}
+                    dir="rtl"
+                    className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-indigo-500"
+                    placeholder="عنوان المشروع (عربي)"
+                  />
+                  {errors.name?.ar && <p className="mt-1 text-sm text-red-600">{errors.name.ar.message}</p>}
+                </div>
+              </div>
             </div>
 
-            <div>
+            <div className="space-y-4">
               <label className="block text-sm font-medium text-gray-700">Sub Title</label>
-              <input
-                {...register('subtitle')}
-                className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-indigo-500"
-              />
-              {errors.subtitle && <p className="mt-1 text-sm text-red-600">{errors.subtitle.message}</p>}
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="block text-xs text-gray-500 mb-1">English</label>
+                  <input
+                    {...register('subtitle.en')}
+                    className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-indigo-500"
+                    placeholder="Subtitle (English)"
+                  />
+                  {errors.subtitle?.en && <p className="mt-1 text-sm text-red-600">{errors.subtitle.en.message}</p>}
+                </div>
+                <div>
+                  <label className="block text-xs text-gray-500 mb-1">العربية</label>
+                  <input
+                    {...register('subtitle.ar')}
+                    dir="rtl"
+                    className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-indigo-500"
+                    placeholder="العنوان الفرعي (عربي)"
+                  />
+                  {errors.subtitle?.ar && <p className="mt-1 text-sm text-red-600">{errors.subtitle.ar.message}</p>}
+                </div>
+              </div>
             </div>
 
             <div className="sm:col-span-2">
@@ -455,16 +503,31 @@ export default function ProjectFormPage() {
               {errors.image && <p className="mt-1 text-sm text-red-600">{errors.image.message}</p>}
             </div>
 
-            <div className="sm:col-span-2">
+            <div className="space-y-4">
               <label className="block text-sm font-medium text-gray-700">Description *</label>
-              <textarea
-                {...register('description')}
-                rows={4}
-                className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-indigo-500"
-              />
-              {errors.description && (
-                <p className="mt-1 text-sm text-red-600">{errors.description.message}</p>
-              )}
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="block text-xs text-gray-500 mb-1">English *</label>
+                  <textarea
+                    {...register('description.en')}
+                    rows={4}
+                    className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-indigo-500"
+                    placeholder="Project Description (English)"
+                  />
+                  {errors.description?.en && <p className="mt-1 text-sm text-red-600">{errors.description.en.message}</p>}
+                </div>
+                <div>
+                  <label className="block text-xs text-gray-500 mb-1">العربية *</label>
+                  <textarea
+                    {...register('description.ar')}
+                    dir="rtl"
+                    rows={4}
+                    className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-indigo-500"
+                    placeholder="وصف المشروع (عربي)"
+                  />
+                  {errors.description?.ar && <p className="mt-1 text-sm text-red-600">{errors.description.ar.message}</p>}
+                </div>
+              </div>
             </div>
 
             <div>

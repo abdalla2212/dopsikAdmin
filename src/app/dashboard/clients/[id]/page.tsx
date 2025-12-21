@@ -9,10 +9,15 @@ import { z } from 'zod';
 import Image from 'next/image';
 import { ChevronDown, ChevronUp, X, Plus } from 'lucide-react';
 
+const multilingualTextSchema = z.object({
+  en: z.string().min(1, 'English text is required'),
+  ar: z.string().min(1, 'Arabic text is required'),
+});
+
 const clientSchema = z.object({
-  name: z.string().min(1, 'Name is required'),
+  name: multilingualTextSchema,
   logo: z.string().url('Must be a valid URL'),
-  description: z.string().optional(),
+  description: multilingualTextSchema.optional(),
   registrationDate: z.string().optional(),
   country: z.string().optional(),
   selectedFeatures: z.array(z.object({
@@ -96,6 +101,14 @@ export default function ClientFormPage() {
           });
           setSelectedFeatures(featuresMap);
           setValue('selectedFeatures', client[key]);
+        } else if (key === 'name' || key === 'description') {
+          // Handle multilingual fields
+          const value = client[key];
+          if (typeof value === 'object' && value !== null && ('en' in value || 'ar' in value)) {
+            setValue(key as keyof ClientForm, value as { en: string; ar: string });
+          } else if (typeof value === 'string') {
+            setValue(key as keyof ClientForm, { en: value, ar: value } as any);
+          }
         } else if (key !== 'projects' && key !== 'services' && key !== 'isActive' && key !== 'order' && key !== 'website' && key !== '_id' && key !== 'createdAt' && key !== 'updatedAt') {
           setValue(key as keyof ClientForm, client[key]);
         }
@@ -273,14 +286,30 @@ export default function ClientFormPage() {
         {/* Client Details Section */}
         <div className="bg-white shadow rounded-lg p-6 space-y-6">
           <h2 className="text-xl font-semibold text-gray-900 border-b pb-2">Client Details</h2>
-          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
-            <div>
+          <div className="grid grid-cols-1 gap-6">
+            <div className="space-y-4">
               <label className="block text-sm font-medium text-gray-700">Name *</label>
-              <input 
-                {...register('name')} 
-                className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-indigo-500 text-gray-900" 
-              />
-              {errors.name && <p className="mt-1 text-sm text-red-600">{errors.name.message}</p>}
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="block text-xs text-gray-500 mb-1">English *</label>
+                  <input 
+                    {...register('name.en')} 
+                    className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-indigo-500 text-gray-900" 
+                    placeholder="Client Name (English)"
+                  />
+                  {errors.name?.en && <p className="mt-1 text-sm text-red-600">{errors.name.en.message}</p>}
+                </div>
+                <div>
+                  <label className="block text-xs text-gray-500 mb-1">العربية *</label>
+                  <input 
+                    {...register('name.ar')} 
+                    dir="rtl"
+                    className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-indigo-500 text-gray-900" 
+                    placeholder="اسم العميل (عربي)"
+                  />
+                  {errors.name?.ar && <p className="mt-1 text-sm text-red-600">{errors.name.ar.message}</p>}
+                </div>
+              </div>
             </div>
             
             <div>
@@ -293,13 +322,31 @@ export default function ClientFormPage() {
               {errors.logo && <p className="mt-1 text-sm text-red-600">{errors.logo.message}</p>}
             </div>
             
-            <div className="sm:col-span-2">
+            <div className="space-y-4">
               <label className="block text-sm font-medium text-gray-700">Description</label>
-              <textarea 
-                {...register('description')} 
-                rows={4} 
-                className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-indigo-500 text-gray-900" 
-              />
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="block text-xs text-gray-500 mb-1">English</label>
+                  <textarea 
+                    {...register('description.en')} 
+                    rows={4} 
+                    className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-indigo-500 text-gray-900" 
+                    placeholder="Client Description (English)"
+                  />
+                  {errors.description?.en && <p className="mt-1 text-sm text-red-600">{errors.description.en.message}</p>}
+                </div>
+                <div>
+                  <label className="block text-xs text-gray-500 mb-1">العربية</label>
+                  <textarea 
+                    {...register('description.ar')} 
+                    dir="rtl"
+                    rows={4} 
+                    className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-indigo-500 text-gray-900" 
+                    placeholder="وصف العميل (عربي)"
+                  />
+                  {errors.description?.ar && <p className="mt-1 text-sm text-red-600">{errors.description.ar.message}</p>}
+                </div>
+              </div>
             </div>
 
             <div>

@@ -18,11 +18,16 @@ const skillSchema = z.object({
   percentage: z.number().min(0).max(100, 'Percentage must be between 0 and 100'),
 });
 
+const multilingualTextSchema = z.object({
+  en: z.string().min(1, 'English text is required'),
+  ar: z.string().min(1, 'Arabic text is required'),
+});
+
 const teamSchema = z.object({
-  name: z.string().min(1, 'Name is required'),
-  position: z.string().min(1, 'Position is required'),
+  name: multilingualTextSchema,
+  position: multilingualTextSchema,
   image: z.string().url('Must be a valid URL'),
-  bio: z.string().optional(),
+  bio: multilingualTextSchema.optional(),
   email: z.string().email('Invalid email').optional().or(z.literal('')),
   socialMedia: z.array(socialMediaSchema).optional(),
   skills: z.array(skillSchema).optional(),
@@ -127,6 +132,14 @@ export default function TeamFormPage() {
           setValue('socialMedia', socialMedia.length > 0 ? socialMedia : []);
         } else if (key === 'skills') {
           setValue('skills', member.skills && Array.isArray(member.skills) ? member.skills : []);
+        } else if (key === 'name' || key === 'position' || key === 'bio') {
+          // Handle multilingual fields
+          const value = member[key];
+          if (typeof value === 'object' && value !== null && ('en' in value || 'ar' in value)) {
+            setValue(key as keyof TeamForm, value as { en: string; ar: string });
+          } else if (typeof value === 'string') {
+            setValue(key as keyof TeamForm, { en: value, ar: value } as any);
+          }
         } else if (key !== 'linkedin' && key !== 'twitter') {
           setValue(key as keyof TeamForm, member[key]);
         }
@@ -258,17 +271,38 @@ export default function TeamFormPage() {
     <div className="space-y-6">
       <h1 className="text-3xl font-bold text-gray-900">{isEdit ? 'Edit Team Member' : 'New Team Member'}</h1>
       <form onSubmit={handleSubmit(onSubmit)} className="bg-white shadow rounded-lg p-6 space-y-6">
-        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
-          <div>
+        <div className="grid grid-cols-1 gap-6">
+          <div className="space-y-4">
             <label className="block text-sm font-medium text-gray-700">Name *</label>
-            <input {...register('name')} className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-gray-900" />
-            {errors.name && <p className="mt-1 text-sm text-red-600">{errors.name.message}</p>}
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label className="block text-xs text-gray-500 mb-1">English *</label>
+                <input {...register('name.en')} className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-gray-900" placeholder="Name (English)" />
+                {errors.name?.en && <p className="mt-1 text-sm text-red-600">{errors.name.en.message}</p>}
+              </div>
+              <div>
+                <label className="block text-xs text-gray-500 mb-1">العربية *</label>
+                <input {...register('name.ar')} dir="rtl" className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-gray-900" placeholder="الاسم (عربي)" />
+                {errors.name?.ar && <p className="mt-1 text-sm text-red-600">{errors.name.ar.message}</p>}
+              </div>
+            </div>
           </div>
-          <div>
+          <div className="space-y-4">
             <label className="block text-sm font-medium text-gray-700">Position *</label>
-            <input {...register('position')} className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-gray-900" />
-            {errors.position && <p className="mt-1 text-sm text-red-600">{errors.position.message}</p>}
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label className="block text-xs text-gray-500 mb-1">English *</label>
+                <input {...register('position.en')} className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-gray-900" placeholder="Position (English)" />
+                {errors.position?.en && <p className="mt-1 text-sm text-red-600">{errors.position.en.message}</p>}
+              </div>
+              <div>
+                <label className="block text-xs text-gray-500 mb-1">العربية *</label>
+                <input {...register('position.ar')} dir="rtl" className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-gray-900" placeholder="المنصب (عربي)" />
+                {errors.position?.ar && <p className="mt-1 text-sm text-red-600">{errors.position.ar.message}</p>}
+              </div>
+            </div>
           </div>
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
           <div>
             <label className="block text-sm font-medium text-gray-700">Image URL *</label>
             <input {...register('image')} type="url" className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-gray-900" />
@@ -286,9 +320,20 @@ export default function TeamFormPage() {
             <input {...register('isActive')} type="checkbox" className="h-4 w-4 text-indigo-600" />
             <label className="ml-2 block text-sm text-gray-700">Active</label>
           </div>
-          <div className="sm:col-span-2">
+          <div className="space-y-4 sm:col-span-2">
             <label className="block text-sm font-medium text-gray-700">Bio</label>
-            <textarea {...register('bio')} rows={3} className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-gray-900" />
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label className="block text-xs text-gray-500 mb-1">English</label>
+                <textarea {...register('bio.en')} rows={3} className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-gray-900" placeholder="Bio (English)" />
+                {errors.bio?.en && <p className="mt-1 text-sm text-red-600">{errors.bio.en.message}</p>}
+              </div>
+              <div>
+                <label className="block text-xs text-gray-500 mb-1">العربية</label>
+                <textarea {...register('bio.ar')} dir="rtl" rows={3} className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-gray-900" placeholder="السيرة الذاتية (عربي)" />
+                {errors.bio?.ar && <p className="mt-1 text-sm text-red-600">{errors.bio.ar.message}</p>}
+              </div>
+            </div>
           </div>
         </div>
 

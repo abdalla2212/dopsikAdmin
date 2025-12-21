@@ -7,9 +7,14 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 
+const multilingualTextSchema = z.object({
+  en: z.string().min(1, 'English text is required'),
+  ar: z.string().min(1, 'Arabic text is required'),
+});
+
 const faqSchema = z.object({
-  question: z.string().min(1, 'Question is required'),
-  answer: z.string().min(1, 'Answer is required'),
+  question: multilingualTextSchema,
+  answer: multilingualTextSchema,
   category: z.string().optional(),
   order: z.number().min(0).optional(),
   isActive: z.boolean().optional(),
@@ -40,7 +45,17 @@ export default function FAQFormPage() {
     try {
       const faq = await faqService.getById(id);
       Object.keys(faq).forEach((key) => {
-        setValue(key as keyof FAQForm, faq[key]);
+        if (key === 'question' || key === 'answer') {
+          // Handle multilingual fields
+          const value = faq[key];
+          if (typeof value === 'object' && value !== null && ('en' in value || 'ar' in value)) {
+            setValue(key as keyof FAQForm, value as { en: string; ar: string });
+          } else if (typeof value === 'string') {
+            setValue(key as keyof FAQForm, { en: value, ar: value } as any);
+          }
+        } else {
+          setValue(key as keyof FAQForm, faq[key]);
+        }
       });
     } catch (error) {
       console.error('Error fetching FAQ:', error);
@@ -74,15 +89,35 @@ export default function FAQFormPage() {
       <h1 className="text-3xl font-bold text-gray-900">{isEdit ? 'Edit FAQ' : 'New FAQ'}</h1>
       <form onSubmit={handleSubmit(onSubmit)} className="bg-white shadow rounded-lg p-6 space-y-6">
         <div className="grid grid-cols-1 gap-6">
-          <div>
+          <div className="space-y-4">
             <label className="block text-sm font-medium text-gray-700">Question *</label>
-            <input {...register('question')} className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-gray-900" />
-            {errors.question && <p className="mt-1 text-sm text-red-600">{errors.question.message}</p>}
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label className="block text-xs text-gray-500 mb-1">English *</label>
+                <input {...register('question.en')} className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-gray-900" placeholder="Question (English)" />
+                {errors.question?.en && <p className="mt-1 text-sm text-red-600">{errors.question.en.message}</p>}
+              </div>
+              <div>
+                <label className="block text-xs text-gray-500 mb-1">العربية *</label>
+                <input {...register('question.ar')} dir="rtl" className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-gray-900" placeholder="السؤال (عربي)" />
+                {errors.question?.ar && <p className="mt-1 text-sm text-red-600">{errors.question.ar.message}</p>}
+              </div>
+            </div>
           </div>
-          <div>
+          <div className="space-y-4">
             <label className="block text-sm font-medium text-gray-700">Answer *</label>
-            <textarea {...register('answer')} rows={6} className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-gray-900" />
-            {errors.answer && <p className="mt-1 text-sm text-red-600">{errors.answer.message}</p>}
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label className="block text-xs text-gray-500 mb-1">English *</label>
+                <textarea {...register('answer.en')} rows={6} className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-gray-900" placeholder="Answer (English)" />
+                {errors.answer?.en && <p className="mt-1 text-sm text-red-600">{errors.answer.en.message}</p>}
+              </div>
+              <div>
+                <label className="block text-xs text-gray-500 mb-1">العربية *</label>
+                <textarea {...register('answer.ar')} dir="rtl" rows={6} className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-gray-900" placeholder="الإجابة (عربي)" />
+                {errors.answer?.ar && <p className="mt-1 text-sm text-red-600">{errors.answer.ar.message}</p>}
+              </div>
+            </div>
           </div>
           <div className="grid grid-cols-2 gap-6">
             <div>
