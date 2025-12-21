@@ -34,20 +34,22 @@ const clientSchema = z.object({
 
 type ClientForm = z.infer<typeof clientSchema>;
 
+type ProjectFeature = {
+  category: string;
+  type: string;
+  media: Array<{
+    url: string;
+    type: string;
+  }>;
+};
+
 interface Project {
   _id: string;
   id: string;
   name: string;
   image: string;
   country: string;
-  features?: Array<{
-    category: string;
-    type: string;
-    media: Array<{
-      url: string;
-      type: string;
-    }>;
-  }>;
+  features?: ProjectFeature[];
 }
 
 interface SelectedFeature {
@@ -210,7 +212,7 @@ export default function ClientFormPage() {
     setExpandedProjects(newExpanded);
   };
 
-  const toggleFeature = (projectId: string, featureIndex: number, feature: Project['features'][0]) => {
+  const toggleFeature = (projectId: string, featureIndex: number, feature: ProjectFeature) => {
     if (!feature) return;
     
     const key = `${projectId}-${featureIndex}`;

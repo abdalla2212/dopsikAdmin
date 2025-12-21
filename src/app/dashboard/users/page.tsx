@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { usersService } from '@/lib/api-services';
+import { usersService } from '@/lib/users.service';
 import { Plus, Edit, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 

@@ -274,8 +274,8 @@ export default function ProjectFormPage() {
         date: data.date,
         country: data.country,
         team: data.team || [],
-        // Only include subtitle if it has a value
-        ...(data.subtitle && data.subtitle.trim() !== '' && { subtitle: data.subtitle }),
+        // Only include subtitle if it has a value (check both languages)
+        ...(data.subtitle && (data.subtitle.en?.trim() || data.subtitle.ar?.trim()) && { subtitle: data.subtitle }),
         // Only include optional arrays if they have values
         ...(data.services && data.services.length > 0 && { services: data.services }),
         ...(data.specializations && data.specializations.length > 0 && { specializations: data.specializations }),
