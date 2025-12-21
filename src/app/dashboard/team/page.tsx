@@ -6,6 +6,7 @@ import { teamService } from '@/lib/api-services';
 import { Plus, Edit, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { toastError, toastSuccess } from '@/lib/toast';
+import { dialog } from '@/lib/dialog';
 
 interface TeamMember {
   _id: string;
@@ -42,7 +43,12 @@ export default function TeamPage() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm('هل أنت متأكد من حذف عضو الفريق هذا؟')) return;
+    const confirmed = await dialog.confirm({
+      title: 'حذف عضو الفريق',
+      message: 'هل أنت متأكد من حذف عضو الفريق هذا؟',
+      variant: 'danger',
+    });
+    if (!confirmed) return;
     try {
       await teamService.delete(id);
       toastSuccess('تم حذف عضو الفريق بنجاح');

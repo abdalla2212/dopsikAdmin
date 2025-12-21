@@ -5,6 +5,7 @@ import { usersService } from '@/lib/users.service';
 import { Plus, Edit, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { toastError, toastSuccess } from '@/lib/toast';
+import { dialog } from '@/lib/dialog';
 
 interface User {
   _id: string;
@@ -38,7 +39,12 @@ export default function UsersPage() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm('هل أنت متأكد من حذف هذا المستخدم؟')) return;
+    const confirmed = await dialog.confirm({
+      title: 'حذف المستخدم',
+      message: 'هل أنت متأكد من حذف هذا المستخدم؟',
+      variant: 'danger',
+    });
+    if (!confirmed) return;
     try {
       await usersService.delete(id);
       toastSuccess('تم حذف المستخدم بنجاح');

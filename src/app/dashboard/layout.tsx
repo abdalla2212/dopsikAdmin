@@ -6,6 +6,7 @@ import { Toaster } from 'react-hot-toast';
 import { useAuthStore } from '@/lib/auth-store';
 import { authService } from '@/lib/auth';
 import { Sidebar } from '@/components/sidebar';
+import DialogProvider from '@/components/DialogProvider';
 
 export default function DashboardLayout({
   children,
@@ -210,6 +211,7 @@ export default function DashboardLayout({
           },
         }}
       />
+      <DialogProvider />
     </div>
   );
 }

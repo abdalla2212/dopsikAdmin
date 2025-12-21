@@ -6,6 +6,7 @@ import { clientsService } from '@/lib/api-services';
 import { Plus, Edit, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { toastError, toastSuccess } from '@/lib/toast';
+import { dialog } from '@/lib/dialog';
 
 interface Client {
   _id: string;
@@ -41,7 +42,12 @@ export default function ClientsPage() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm('هل أنت متأكد من حذف هذا العميل؟')) return;
+    const confirmed = await dialog.confirm({
+      title: 'حذف العميل',
+      message: 'هل أنت متأكد من حذف هذا العميل؟',
+      variant: 'danger',
+    });
+    if (!confirmed) return;
     try {
       await clientsService.delete(id);
       toastSuccess('تم حذف العميل بنجاح');

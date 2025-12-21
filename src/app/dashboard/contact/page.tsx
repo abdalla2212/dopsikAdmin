@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { contactService } from '@/lib/api-services';
 import { Trash2, Mail, Check } from 'lucide-react';
 import { toastError, toastSuccess } from '@/lib/toast';
+import { dialog } from '@/lib/dialog';
 
 interface ContactMessage {
   _id: string;
@@ -46,7 +47,12 @@ export default function ContactPage() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm('هل أنت متأكد من حذف هذه الرسالة؟')) return;
+    const confirmed = await dialog.confirm({
+      title: 'حذف الرسالة',
+      message: 'هل أنت متأكد من حذف هذه الرسالة؟',
+      variant: 'danger',
+    });
+    if (!confirmed) return;
     try {
       await contactService.delete(id);
       toastSuccess('تم حذف الرسالة بنجاح');

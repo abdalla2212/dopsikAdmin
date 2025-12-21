@@ -6,6 +6,7 @@ import { projectsService } from '@/lib/api-services';
 import { Plus, Edit, Trash2, Search } from 'lucide-react';
 import Link from 'next/link';
 import { toastError, toastSuccess } from '@/lib/toast';
+import { dialog } from '@/lib/dialog';
 
 interface Project {
   _id?: string;
@@ -74,7 +75,12 @@ export default function ProjectsPage() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm('هل أنت متأكد من حذف هذا المشروع؟')) return;
+    const confirmed = await dialog.confirm({
+      title: 'حذف المشروع',
+      message: 'هل أنت متأكد من حذف هذا المشروع؟',
+      variant: 'danger',
+    });
+    if (!confirmed) return;
     try {
       await projectsService.delete(id);
       toastSuccess('تم حذف المشروع بنجاح');

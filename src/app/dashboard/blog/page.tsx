@@ -6,6 +6,7 @@ import { blogService } from '@/lib/api-services';
 import { Plus, Edit, Trash2, Search, Eye } from 'lucide-react';
 import Link from 'next/link';
 import { toastError, toastSuccess } from '@/lib/toast';
+import { dialog } from '@/lib/dialog';
 
 interface BlogPost {
   _id?: string;
@@ -71,7 +72,12 @@ export default function BlogPage() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm('هل أنت متأكد من حذف هذا المقال؟')) return;
+    const confirmed = await dialog.confirm({
+      title: 'حذف المقال',
+      message: 'هل أنت متأكد من حذف هذا المقال؟',
+      variant: 'danger',
+    });
+    if (!confirmed) return;
     try {
       await blogService.delete(id);
       toastSuccess('تم حذف المقال بنجاح');

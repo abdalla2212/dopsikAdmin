@@ -19,6 +19,7 @@ import {
   blogService,
 } from '@/lib/api-services';
 import { toastError, toastSuccess } from '@/lib/toast';
+import { dialog } from '@/lib/dialog';
 
 type PageSection = {
   id: string;
@@ -684,13 +685,27 @@ export default function SiteSettingsPage() {
     updateSections((sections) => sections.filter((s) => s.id !== id));
   };
 
-  const handleAdd = () => {
-    const id = window.prompt('Section ID (unique)', '');
-    const name = window.prompt('Section name', id || '');
+  const handleAdd = async () => {
+    const id = await dialog.prompt({
+      title: 'إضافة قسم جديد',
+      message: 'أدخل معرف القسم (فريد):',
+      placeholder: 'section-id',
+    });
     if (!id) return;
+
+    const name = await dialog.prompt({
+      title: 'إضافة قسم جديد',
+      message: 'أدخل اسم القسم:',
+      defaultValue: id,
+      placeholder: 'اسم القسم',
+    });
+
     updateSections((sections) => {
       const exists = sections.some((s) => s.id === id);
-      if (exists) return sections;
+      if (exists) {
+        toastError('هذا المعرف مستخدم بالفعل');
+        return sections;
+      }
       return [...sections, { id, name: name || id, visible: true, order: sections.length }];
     });
   };
@@ -900,8 +915,13 @@ export default function SiteSettingsPage() {
                         )}
                       </button>
                       <button
-                        onClick={() => {
-                          if (confirm(`هل أنت متأكد من حذف "${section.name || section.id}"؟`)) {
+                        onClick={async () => {
+                          const confirmed = await dialog.confirm({
+                            title: 'حذف القسم',
+                            message: `هل أنت متأكد من حذف "${section.name || section.id}"؟`,
+                            variant: 'danger',
+                          });
+                          if (confirmed) {
                             handleRemove(section.id);
                           }
                         }}

@@ -6,6 +6,7 @@ import { faqService } from '@/lib/api-services';
 import { Plus, Edit, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { toastError, toastSuccess } from '@/lib/toast';
+import { dialog } from '@/lib/dialog';
 
 interface FAQ {
   _id: string;
@@ -38,7 +39,12 @@ export default function FAQPage() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm('هل أنت متأكد من حذف هذا السؤال؟')) return;
+    const confirmed = await dialog.confirm({
+      title: 'حذف السؤال',
+      message: 'هل أنت متأكد من حذف هذا السؤال؟',
+      variant: 'danger',
+    });
+    if (!confirmed) return;
     try {
       await faqService.delete(id);
       toastSuccess('تم حذف السؤال بنجاح');

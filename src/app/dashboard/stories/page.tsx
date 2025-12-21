@@ -6,6 +6,7 @@ import { storiesService, servicesService } from '@/lib/api-services';
 import { Plus, Edit, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { toastError, toastSuccess } from '@/lib/toast';
+import { dialog } from '@/lib/dialog';
 
 interface Story {
   _id: string;
@@ -58,7 +59,12 @@ export default function StoriesPage() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm('هل أنت متأكد من حذف هذه القصة؟')) return;
+    const confirmed = await dialog.confirm({
+      title: 'حذف القصة',
+      message: 'هل أنت متأكد من حذف هذه القصة؟',
+      variant: 'danger',
+    });
+    if (!confirmed) return;
     try {
       await storiesService.delete(id);
       toastSuccess('تم حذف القصة بنجاح');
