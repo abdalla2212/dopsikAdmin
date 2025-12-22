@@ -93,3 +93,4 @@ export const resolvePrompt = (value: string | null) => {
 export const getConfirmOptions = (): ConfirmOptions | null => confirmOptions;
 export const getPromptOptions = (): PromptOptions | null => promptOptions;
 
+

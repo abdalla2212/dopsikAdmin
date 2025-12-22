@@ -33,7 +33,7 @@ export const toastPromise = <T,>(
   messages: {
     loading: string;
     success: string;
-    error: string | ((error: any) => string);
+    error: string | ((error: unknown) => string);
   }
 ) => {
   return toast.promise(
@@ -53,4 +53,5 @@ export const toastPromise = <T,>(
     }
   );
 };
+
 

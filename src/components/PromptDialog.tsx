@@ -28,11 +28,17 @@ export default function PromptDialog({
 }: PromptDialogProps) {
   const [value, setValue] = useState(defaultValue);
   const inputRef = useRef<HTMLInputElement>(null);
+  const prevIsOpenRef = useRef(isOpen);
 
   useEffect(() => {
-    if (isOpen) {
+    // Only update value when dialog transitions from closed to open
+    if (isOpen && !prevIsOpenRef.current) {
       setValue(defaultValue);
-      // Focus input when dialog opens
+    }
+    prevIsOpenRef.current = isOpen;
+
+    // Focus input when dialog opens
+    if (isOpen) {
       setTimeout(() => {
         inputRef.current?.focus();
         inputRef.current?.select();
@@ -100,4 +106,5 @@ export default function PromptDialog({
     </div>
   );
 }
+
 
