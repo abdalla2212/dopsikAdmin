@@ -53,8 +53,13 @@ export default function TinyMCEEditor({ value, onChange, height = 600, apiKey: p
           }
         })
         .catch((error) => {
-          console.error('Image upload error:', error);
-          reject(error);
+          const errorMessage = error.response?.data?.message || error.message || 'فشل رفع الصورة';
+          console.error('Image upload error:', {
+            message: errorMessage,
+            status: error.response?.status,
+            statusText: error.response?.statusText,
+          });
+          reject(new Error(errorMessage));
         });
     });
   };
@@ -139,6 +144,10 @@ export default function TinyMCEEditor({ value, onChange, height = 600, apiKey: p
           image_title: true,
           image_description: true,
           image_caption: true,
+          // Prevent automatic image dimension fetching for non-image URLs
+          image_dimensions: false,
+          // Only fetch dimensions for actual image URLs
+          image_prepend_url: '',
           // Enable image URL insertion via file picker
           file_picker_callback: (callback: (url: string, meta?: { alt?: string }) => void, _value: string, meta: { filetype?: string }) => {
             if (meta.filetype === 'image') {
@@ -167,10 +176,14 @@ export default function TinyMCEEditor({ value, onChange, height = 600, apiKey: p
                       }
                     })
                     .catch((error) => {
-                      console.error('Upload error:', error);
-                      // Note: toast is not available in this component context
-                      // Using console.error for now, could pass toast function as prop if needed
-                      console.error('فشل رفع الصورة');
+                      const errorMessage = error.response?.data?.message || error.message || 'فشل رفع الصورة';
+                      console.error('Upload error:', {
+                        message: errorMessage,
+                        status: error.response?.status,
+                        statusText: error.response?.statusText,
+                      });
+                      // Show error to user via alert since toast is not available
+                      alert(`فشل رفع الصورة: ${errorMessage}`);
                     });
                 }
               };

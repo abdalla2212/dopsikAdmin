@@ -563,7 +563,7 @@ export default function SiteSettingsPage() {
         console.warn('[SiteSettings] Missing event.data or currentPage:', { hasData: !!event.data, hasCurrentPage: !!currentPage });
         return;
       }
-      const { type, selector, contentKey, text, html, src } = event.data;
+      const { type, selector, contentKey, text, html, src, language, translations } = event.data;
       const key = contentKey || selector;
       
       if (!key) {
@@ -579,6 +579,8 @@ export default function SiteSettingsPage() {
           selectedRoute: selectedRoute,
           text: type === 'contentUpdate' ? text?.substring(0, 50) : undefined,
           src: type === 'mediaUpdate' ? src : undefined,
+          language,
+          translations,
         });
         
         // Check if it's a global key (footer.*, navbar.*)
@@ -588,17 +590,28 @@ export default function SiteSettingsPage() {
           let next: SiteSettings;
           
           if (isGlobalKey) {
-            // Save to global staticContent
+            // Save to global staticContent with translations
             const globalStaticContent = { ...(prev.staticContent || {}) };
             if (type === 'contentUpdate') {
-              globalStaticContent[key] = { text, html };
+              // Save with translations if available
+              if (translations && (translations.ar || translations.en)) {
+                globalStaticContent[key] = {
+                  text,
+                  html,
+                  ar: translations.ar || text,
+                  en: translations.en || text,
+                  language: language || 'ar',
+                };
+              } else {
+                globalStaticContent[key] = { text, html };
+              }
             } else if (type === 'mediaUpdate') {
               globalStaticContent[key] = { src, html };
             }
             next = { ...prev, staticContent: globalStaticContent };
             console.log('[SiteSettings] Saved to global staticContent:', key, globalStaticContent[key]);
           } else {
-            // Save to page-specific staticContent
+            // Save to page-specific staticContent with translations
             // Find the page that matches the current route (handles dynamic routes)
             let foundPage = false;
             const pages = prev.pages.map((p) => {
@@ -608,11 +621,22 @@ export default function SiteSettingsPage() {
               foundPage = true;
               const staticContent = { ...(p.staticContent || {}) };
               if (type === 'contentUpdate') {
-                staticContent[key] = { text, html };
+                // Save with translations if available
+                if (translations && (translations.ar || translations.en)) {
+                  staticContent[key] = {
+                    text,
+                    html,
+                    ar: translations.ar || text,
+                    en: translations.en || text,
+                    language: language || 'ar',
+                  };
+                } else {
+                  staticContent[key] = { text, html };
+                }
               } else if (type === 'mediaUpdate') {
                 staticContent[key] = { src, html };
               }
-              console.log('[SiteSettings] Saved to page:', p.route, 'key:', key, 'text:', text?.substring(0, 50) + '...', 'html:', html?.substring(0, 100) + '...');
+              console.log('[SiteSettings] Saved to page:', p.route, 'key:', key, 'text:', text?.substring(0, 50) + '...', 'translations:', translations);
               return { ...p, staticContent };
             });
             
@@ -626,7 +650,18 @@ export default function SiteSettingsPage() {
                   if (p.route !== selectedRoute) return p;
                   const staticContent = { ...(p.staticContent || {}) };
                   if (type === 'contentUpdate') {
-                    staticContent[key] = { text, html };
+                    // Save with translations if available
+                    if (translations && (translations.ar || translations.en)) {
+                      staticContent[key] = {
+                        text,
+                        html,
+                        ar: translations.ar || text,
+                        en: translations.en || text,
+                        language: language || 'ar',
+                      };
+                    } else {
+                      staticContent[key] = { text, html };
+                    }
                   } else if (type === 'mediaUpdate') {
                     staticContent[key] = { src, html };
                   }

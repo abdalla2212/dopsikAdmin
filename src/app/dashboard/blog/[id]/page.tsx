@@ -56,7 +56,6 @@ export default function BlogFormPage() {
     resolver: zodResolver(blogSchema),
     defaultValues: {
       isPublished: false,
-      images: [],
       readTime: '5 minutes',
     },
   });
@@ -106,7 +105,6 @@ export default function BlogFormPage() {
       setValue('date', blog.date ? new Date(blog.date).toISOString().split('T')[0] : '');
       setValue('readTime', blog.readTime || '5 minutes');
       setValue('isPublished', blog.isPublished || false);
-      setValue('images', blog.images || []);
     } catch (error) {
       console.error('Error fetching blog:', error);
       toastError('فشل تحميل المقال');

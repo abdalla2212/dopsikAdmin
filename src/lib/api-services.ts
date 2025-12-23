@@ -145,6 +145,24 @@ export const blogService = {
   delete: async (id: string) => {
     await api.delete(`/blog/${id}`);
   },
+  uploadImage: async (file: File): Promise<string> => {
+    const formData = new FormData();
+    formData.append('image', file);
+    // Don't set Content-Type header - axios will set it automatically with boundary for FormData
+    const response = await api.post('/blog/upload-image', formData);
+    const result = unwrap(response) as { url: string };
+    return result.url;
+  },
+  uploadImages: async (files: File[]): Promise<string[]> => {
+    const formData = new FormData();
+    files.forEach((file) => {
+      formData.append('images', file);
+    });
+    // Don't set Content-Type header - axios will set it automatically with boundary for FormData
+    const response = await api.post('/blog/upload-images', formData);
+    const result = unwrap(response) as { urls: string[] };
+    return result.urls;
+  },
 };
 
 // Services API

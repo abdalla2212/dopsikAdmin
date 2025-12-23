@@ -34,30 +34,43 @@ export const api = axios.create({
 // Request interceptor to add auth token
 api.interceptors.request.use(
   (config) => {
-    // Log request details
-    console.log('[API] Making request:', {
-      method: config.method?.toUpperCase(),
-      url: config.url,
-      baseURL: config.baseURL,
-      fullURL: `${config.baseURL}${config.url}`,
-    });
+    // Remove Content-Type header for FormData - axios will set it automatically with boundary
+    if (config.data instanceof FormData) {
+      delete config.headers['Content-Type'];
+    }
+
+    // Only log requests in development and for non-upload endpoints (to reduce noise)
+    const isUploadRequest = config.url?.includes('/upload/') || config.url?.includes('/blog/upload');
+    if (process.env.NODE_ENV === 'development' && !isUploadRequest) {
+      // Only log important requests, skip frequent ones like auth/me
+      const shouldLog = !config.url?.includes('/auth/me');
+      if (shouldLog) {
+        console.log('[API] Making request:', {
+          method: config.method?.toUpperCase(),
+          url: config.url,
+        });
+      }
+    }
 
     if (typeof window !== 'undefined') {
       const token = localStorage.getItem('access_token');
       if (token) {
         // Set Authorization header
         config.headers.set('Authorization', `Bearer ${token}`);
-        // Debug: Log token (first 20 chars only for security)
-        console.log('[API] Adding token to request:', {
-          url: config.url,
-          method: config.method,
-          tokenPreview: token.substring(0, 20) + '...',
-          hasAuthHeader: config.headers.has('Authorization'),
-        });
+        // Only log token addition in development for debugging auth issues
+        if (process.env.NODE_ENV === 'development' && config.url?.includes('/auth/')) {
+          console.log('[API] Adding token to request:', {
+            url: config.url,
+            tokenPreview: token.substring(0, 20) + '...',
+          });
+        }
       } else {
         // Remove Authorization header if no token
         config.headers.delete('Authorization');
-        console.warn('[API] No token found in localStorage for request:', config.url);
+        // Only warn if it's not an auth endpoint (auth endpoints don't need tokens)
+        if (!config.url?.includes('/auth/login')) {
+          console.warn('[API] No token found in localStorage for request:', config.url);
+        }
       }
     }
     return config;
