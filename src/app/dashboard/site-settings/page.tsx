@@ -680,6 +680,18 @@ export default function SiteSettingsPage() {
           persist(next).catch(err => {
             console.error('[SiteSettings] Persist error:', err);
           });
+          
+          // Reload iframe after media update to show image changes immediately
+          if (type === 'mediaUpdate' && iframeRef.current) {
+            setTimeout(() => {
+              // Use src reassignment instead of location.reload() to avoid cross-origin issues
+              const currentSrc = iframeRef.current?.src;
+              if (currentSrc) {
+                iframeRef.current.src = currentSrc;
+              }
+            }, 300);
+          }
+          
           return next;
         });
       }
