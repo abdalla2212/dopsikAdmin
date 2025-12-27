@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
@@ -162,12 +162,6 @@ const defaultPages: PageConfig[] = [
   },
 ];
 
-// Helper function to convert string to MultilingualText format
-const stringToMultilingual = (value: string | undefined): { en: string; ar: string } | undefined => {
-  if (!value) return undefined;
-  return { en: value, ar: value };
-};
-
 // Helper function to convert MultilingualText to object (for editing)
 const multilingualToObject = (value: { en: string; ar: string } | string | undefined): { en: string; ar: string } => {
   if (!value) return { en: '', ar: '' };
@@ -216,17 +210,17 @@ const normalizePages = (pages?: PageConfig[]): PageConfig[] => {
     let normalizedSEO: PageSEO | undefined;
     if (page.seo) {
       normalizedSEO = {
-        title: page.seo.title ? multilingualToObject(page.seo.title as any) : undefined,
-        description: page.seo.description ? multilingualToObject(page.seo.description as any) : undefined,
+        title: page.seo.title ? multilingualToObject(page.seo.title as MultilingualText | string) : undefined,
+        description: page.seo.description ? multilingualToObject(page.seo.description as MultilingualText | string) : undefined,
         keywords: Array.isArray(page.seo.keywords)
-          ? page.seo.keywords.map((kw: any) => multilingualToObject(kw))
+          ? page.seo.keywords.map((kw: MultilingualText | string) => multilingualToObject(kw))
           : [],
         ogImage: page.seo.ogImage,
-        ogTitle: page.seo.ogTitle ? multilingualToObject(page.seo.ogTitle as any) : undefined,
-        ogDescription: page.seo.ogDescription ? multilingualToObject(page.seo.ogDescription as any) : undefined,
+        ogTitle: page.seo.ogTitle ? multilingualToObject(page.seo.ogTitle as MultilingualText | string) : undefined,
+        ogDescription: page.seo.ogDescription ? multilingualToObject(page.seo.ogDescription as MultilingualText | string) : undefined,
         twitterCard: page.seo.twitterCard,
-        twitterTitle: page.seo.twitterTitle ? multilingualToObject(page.seo.twitterTitle as any) : undefined,
-        twitterDescription: page.seo.twitterDescription ? multilingualToObject(page.seo.twitterDescription as any) : undefined,
+        twitterTitle: page.seo.twitterTitle ? multilingualToObject(page.seo.twitterTitle as MultilingualText | string) : undefined,
+        twitterDescription: page.seo.twitterDescription ? multilingualToObject(page.seo.twitterDescription as MultilingualText | string) : undefined,
         twitterImage: page.seo.twitterImage,
         canonical: page.seo.canonical,
         robotsIndex: page.seo.robotsIndex !== false,
@@ -293,7 +287,7 @@ export default function SiteSettingsPage() {
   }, [settings.pages, selectedRoute]);
 
   // حساب Canonical URL الافتراضي بناءً على الصفحة الديناميكية
-  const getDefaultCanonicalUrl = (route: string): string => {
+  const getDefaultCanonicalUrl = useCallback((route: string): string => {
     if (!route) return '';
     
     // إذا كانت الصفحة ديناميكية، استبدل [id] بـ ID حقيقي
@@ -319,11 +313,11 @@ export default function SiteSettingsPage() {
     
     // للصفحات العادية، استخدم الـ route كما هو
     return route;
-  };
+  }, [dynamicIds]);
 
   const defaultCanonicalUrl = useMemo(() => {
     return currentPage ? getDefaultCanonicalUrl(currentPage.route) : '';
-  }, [currentPage, dynamicIds]);
+  }, [currentPage, getDefaultCanonicalUrl]);
 
   useEffect(() => {
     const load = async () => {
@@ -415,7 +409,7 @@ export default function SiteSettingsPage() {
     fetchDynamicIds();
   }, []);
 
-  const buildPayload = (data: SiteSettings): Record<string, unknown> => {
+  const buildPayload = useCallback((data: SiteSettings): Record<string, unknown> => {
     const payload = {
       pages: data.pages.map((p) => {
         // Convert SEO to MultilingualText format for backend
@@ -432,20 +426,20 @@ export default function SiteSettingsPage() {
           };
           
           seoPayload = {
-            title: ensureMultilingual(p.seo.title as any),
-            description: ensureMultilingual(p.seo.description as any),
+            title: ensureMultilingual(p.seo.title as MultilingualText | string | undefined),
+            description: ensureMultilingual(p.seo.description as MultilingualText | string | undefined),
             keywords: Array.isArray(p.seo.keywords) && p.seo.keywords.length > 0
-              ? p.seo.keywords.map((kw: any) => {
+              ? p.seo.keywords.map((kw: MultilingualText | string) => {
                   if (typeof kw === 'string') return { en: kw, ar: kw };
                   return kw;
                 }).filter((kw): kw is { en: string; ar: string } => kw !== undefined)
               : undefined,
             ogImage: p.seo.ogImage,
-            ogTitle: ensureMultilingual(p.seo.ogTitle as any),
-            ogDescription: ensureMultilingual(p.seo.ogDescription as any),
+            ogTitle: ensureMultilingual(p.seo.ogTitle as MultilingualText | string | undefined),
+            ogDescription: ensureMultilingual(p.seo.ogDescription as MultilingualText | string | undefined),
             twitterCard: p.seo.twitterCard,
-            twitterTitle: ensureMultilingual(p.seo.twitterTitle as any),
-            twitterDescription: ensureMultilingual(p.seo.twitterDescription as any),
+            twitterTitle: ensureMultilingual(p.seo.twitterTitle as MultilingualText | string | undefined),
+            twitterDescription: ensureMultilingual(p.seo.twitterDescription as MultilingualText | string | undefined),
             twitterImage: p.seo.twitterImage,
             canonical: canonicalUrl || undefined,
             robotsIndex: p.seo.robotsIndex !== false,
@@ -470,9 +464,9 @@ export default function SiteSettingsPage() {
       console.log('[SiteSettings] buildPayload - Service Details page has', contentKeys.length, 'keys:', contentKeys.slice(0, 10));
     }
     return payload;
-  };
+  }, [getDefaultCanonicalUrl]);
 
-  const persist = async (data: SiteSettings) => {
+  const persist = useCallback(async (data: SiteSettings) => {
     setSaving(true);
     try {
       const payload = buildPayload(data);
@@ -535,7 +529,7 @@ export default function SiteSettingsPage() {
     } finally {
       setSaving(false);
     }
-  };
+  }, [buildPayload]);
 
   // Helper to match dynamic routes (e.g., /services/[id] matches /services/123)
   const matchesRoute = (pageRoute: string, currentRoute: string): boolean => {
@@ -683,11 +677,12 @@ export default function SiteSettingsPage() {
           
           // Reload iframe after media update to show image changes immediately
           if (type === 'mediaUpdate' && iframeRef.current) {
+            const iframe = iframeRef.current;
             setTimeout(() => {
               // Use src reassignment instead of location.reload() to avoid cross-origin issues
-              const currentSrc = iframeRef.current?.src;
+              const currentSrc = iframe.src;
               if (currentSrc) {
-                iframeRef.current.src = currentSrc;
+                iframe.src = currentSrc;
               }
             }, 300);
           }
@@ -698,7 +693,7 @@ export default function SiteSettingsPage() {
     };
     window.addEventListener('message', handler);
     return () => window.removeEventListener('message', handler);
-  }, [currentPage, selectedRoute]);
+  }, [currentPage, selectedRoute, persist]);
 
   const updateSections = (updater: (sections: PageSection[]) => PageSection[]) => {
     if (!currentPage) return;
@@ -987,7 +982,7 @@ export default function SiteSettingsPage() {
                   <Plus className="h-8 w-8 text-gray-400" />
                 </div>
                 <p className="text-sm font-medium text-gray-500 mb-1">لا يوجد سكاشن مضافة</p>
-                <p className="text-xs text-gray-400">اضغط على "إضافة سكشن" لإضافة سكشن جديد</p>
+                <p className="text-xs text-gray-400">اضغط على &quot;إضافة سكشن&quot; لإضافة سكشن جديد</p>
               </div>
             )}
           </div>
@@ -1046,10 +1041,10 @@ export default function SiteSettingsPage() {
                     <label className="block text-xs text-gray-500 mb-1">English</label>
                     <input
                       type="text"
-                      value={multilingualToObject(currentPage?.seo?.title as any).en}
+                      value={multilingualToObject(currentPage?.seo?.title as MultilingualText | string | undefined).en}
                       onChange={(e) => {
                         if (!currentPage) return;
-                        const current = multilingualToObject(currentPage?.seo?.title as any);
+                        const current = multilingualToObject(currentPage?.seo?.title as MultilingualText | string | undefined);
                         setSettings((prev) => ({
                           ...prev,
                           pages: prev.pages.map((p) =>
@@ -1070,10 +1065,10 @@ export default function SiteSettingsPage() {
                     <label className="block text-xs text-gray-500 mb-1">العربية</label>
                     <input
                       type="text"
-                      value={multilingualToObject(currentPage?.seo?.title as any).ar}
+                      value={multilingualToObject(currentPage?.seo?.title as MultilingualText | string | undefined).ar}
                       onChange={(e) => {
                         if (!currentPage) return;
-                        const current = multilingualToObject(currentPage?.seo?.title as any);
+                        const current = multilingualToObject(currentPage?.seo?.title as MultilingualText | string | undefined);
                         setSettings((prev) => ({
                           ...prev,
                           pages: prev.pages.map((p) =>
@@ -1102,10 +1097,10 @@ export default function SiteSettingsPage() {
                   <div>
                     <label className="block text-xs text-gray-500 mb-1">English</label>
                     <textarea
-                      value={multilingualToObject(currentPage?.seo?.description as any).en}
+                      value={multilingualToObject(currentPage?.seo?.description as MultilingualText | string | undefined).en}
                       onChange={(e) => {
                         if (!currentPage) return;
-                        const current = multilingualToObject(currentPage?.seo?.description as any);
+                        const current = multilingualToObject(currentPage?.seo?.description as MultilingualText | string | undefined);
                         setSettings((prev) => ({
                           ...prev,
                           pages: prev.pages.map((p) =>
@@ -1126,10 +1121,10 @@ export default function SiteSettingsPage() {
                   <div>
                     <label className="block text-xs text-gray-500 mb-1">العربية</label>
                     <textarea
-                      value={multilingualToObject(currentPage?.seo?.description as any).ar}
+                      value={multilingualToObject(currentPage?.seo?.description as MultilingualText | string | undefined).ar}
                       onChange={(e) => {
                         if (!currentPage) return;
-                        const current = multilingualToObject(currentPage?.seo?.description as any);
+                        const current = multilingualToObject(currentPage?.seo?.description as MultilingualText | string | undefined);
                         setSettings((prev) => ({
                           ...prev,
                           pages: prev.pages.map((p) =>
@@ -1163,7 +1158,7 @@ export default function SiteSettingsPage() {
                       value={
                         Array.isArray(currentPage?.seo?.keywords)
                           ? currentPage.seo.keywords
-                              .map((kw: any) => multilingualToString(kw))
+                              .map((kw: MultilingualText | string) => multilingualToString(kw))
                               .filter(Boolean)
                               .join(', ')
                           : ''
@@ -1198,7 +1193,7 @@ export default function SiteSettingsPage() {
                       value={
                         Array.isArray(currentPage?.seo?.keywords)
                           ? currentPage.seo.keywords
-                              .map((kw: any) => {
+                              .map((kw: MultilingualText | string) => {
                                 const obj = multilingualToObject(kw);
                                 return obj.ar;
                               })
@@ -1277,10 +1272,10 @@ export default function SiteSettingsPage() {
                     <label className="block text-xs text-gray-500 mb-1">English</label>
                     <input
                       type="text"
-                      value={multilingualToObject(currentPage?.seo?.ogTitle as any).en}
+                      value={multilingualToObject(currentPage?.seo?.ogTitle as MultilingualText | string | undefined).en}
                       onChange={(e) => {
                         if (!currentPage) return;
-                        const current = multilingualToObject(currentPage?.seo?.ogTitle as any);
+                        const current = multilingualToObject(currentPage?.seo?.ogTitle as MultilingualText | string | undefined);
                         setSettings((prev) => ({
                           ...prev,
                           pages: prev.pages.map((p) =>
@@ -1301,10 +1296,10 @@ export default function SiteSettingsPage() {
                     <label className="block text-xs text-gray-500 mb-1">العربية</label>
                     <input
                       type="text"
-                      value={multilingualToObject(currentPage?.seo?.ogTitle as any).ar}
+                      value={multilingualToObject(currentPage?.seo?.ogTitle as MultilingualText | string | undefined).ar}
                       onChange={(e) => {
                         if (!currentPage) return;
-                        const current = multilingualToObject(currentPage?.seo?.ogTitle as any);
+                        const current = multilingualToObject(currentPage?.seo?.ogTitle as MultilingualText | string | undefined);
                         setSettings((prev) => ({
                           ...prev,
                           pages: prev.pages.map((p) =>
@@ -1333,10 +1328,10 @@ export default function SiteSettingsPage() {
                   <div>
                     <label className="block text-xs text-gray-500 mb-1">English</label>
                     <textarea
-                      value={multilingualToObject(currentPage?.seo?.ogDescription as any).en}
+                      value={multilingualToObject(currentPage?.seo?.ogDescription as MultilingualText | string | undefined).en}
                       onChange={(e) => {
                         if (!currentPage) return;
-                        const current = multilingualToObject(currentPage?.seo?.ogDescription as any);
+                        const current = multilingualToObject(currentPage?.seo?.ogDescription as MultilingualText | string | undefined);
                         setSettings((prev) => ({
                           ...prev,
                           pages: prev.pages.map((p) =>
@@ -1357,10 +1352,10 @@ export default function SiteSettingsPage() {
                   <div>
                     <label className="block text-xs text-gray-500 mb-1">العربية</label>
                     <textarea
-                      value={multilingualToObject(currentPage?.seo?.ogDescription as any).ar}
+                      value={multilingualToObject(currentPage?.seo?.ogDescription as MultilingualText | string | undefined).ar}
                       onChange={(e) => {
                         if (!currentPage) return;
-                        const current = multilingualToObject(currentPage?.seo?.ogDescription as any);
+                        const current = multilingualToObject(currentPage?.seo?.ogDescription as MultilingualText | string | undefined);
                         setSettings((prev) => ({
                           ...prev,
                           pages: prev.pages.map((p) =>
