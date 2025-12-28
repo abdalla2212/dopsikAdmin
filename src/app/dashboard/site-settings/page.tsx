@@ -20,6 +20,7 @@ import {
 } from '@/lib/api-services';
 import { toastError, toastSuccess } from '@/lib/toast';
 import { dialog } from '@/lib/dialog';
+import AddSectionDialog from '@/components/AddSectionDialog';
 
 type PageSection = {
   id: string;
@@ -99,6 +100,17 @@ const defaultPages: PageConfig[] = [
     ],
   },
   {
+    route: '/landing',
+    name: 'Landing Page',
+    sections: [
+      { id: 'hero', name: 'Hero', visible: true, order: 0 },
+      { id: 'clients', name: 'Clients', visible: true, order: 1 },
+      { id: 'serviceFeatures', name: 'Service Features', visible: true, order: 2 },
+      { id: 'projectSamples', name: 'Project Samples', visible: true, order: 3 },
+      { id: 'registerForm', name: 'Register Form', visible: true, order: 4 },
+    ],
+  },
+  {
     route: '/services/[id]',
     name: 'Service Details',
     sections: [
@@ -160,6 +172,30 @@ const defaultPages: PageConfig[] = [
       { id: 'relatedProjects', name: 'Related Projects', visible: true, order: 5 },
     ],
   },
+  {
+    route: '/creative-design',
+    name: 'Creative Design Landing',
+    sections: [
+      { id: 'hero', name: 'Hero', visible: true, order: 0 },
+      { id: 'content', name: 'Content', visible: true, order: 1 },
+    ],
+  },
+  {
+    route: '/social-media-management',
+    name: 'Social Media Management Landing',
+    sections: [
+      { id: 'hero', name: 'Hero', visible: true, order: 0 },
+      { id: 'content', name: 'Content', visible: true, order: 1 },
+    ],
+  },
+  {
+    route: '/video-branding',
+    name: 'Video Branding Landing',
+    sections: [
+      { id: 'hero', name: 'Hero', visible: true, order: 0 },
+      { id: 'content', name: 'Content', visible: true, order: 1 },
+    ],
+  },
 ];
 
 // Helper function to convert MultilingualText to object (for editing)
@@ -186,8 +222,8 @@ const normalizePages = (pages?: PageConfig[]): PageConfig[] => {
       name: page.name,
       sections: [...(page.sections || [])]
         .map((s, idx) => ({
-          id: s.id,
-          name: s.name,
+          id: typeof s.id === 'string' ? s.id : String(s.id || `section-${idx}`),
+          name: typeof s.name === 'string' ? s.name : (s.name ? String(s.name) : undefined),
           visible: s.visible !== false,
           order: typeof s.order === 'number' ? s.order : idx,
           data: s.data,
@@ -235,8 +271,8 @@ const normalizePages = (pages?: PageConfig[]): PageConfig[] => {
       name: page.name || base?.name || page.route,
       sections: [...(sectionsSource || [])]
         .map((s, idx) => ({
-          id: s.id,
-          name: s.name,
+          id: typeof s.id === 'string' ? s.id : String(s.id || `section-${idx}`),
+          name: typeof s.name === 'string' ? s.name : (s.name ? String(s.name) : undefined),
           visible: s.visible !== false,
           order: typeof s.order === 'number' ? s.order : idx,
           data: s.data,
@@ -274,6 +310,9 @@ export default function SiteSettingsPage() {
   };
 
   const [previewBase, setPreviewBase] = useState<string>(getDefaultPreviewUrl());
+  const [iframeError, setIframeError] = useState<string | null>(null);
+  const [isIframeLoading, setIsIframeLoading] = useState<boolean>(true);
+  const timeoutRef = useRef<NodeJS.Timeout | null>(null);
   const [dynamicIds, setDynamicIds] = useState<{
     serviceId?: string;
     projectId?: string;
@@ -281,6 +320,7 @@ export default function SiteSettingsPage() {
     blogId?: string;
   }>({});
   const iframeRef = useRef<HTMLIFrameElement>(null);
+  const [showAddSectionDialog, setShowAddSectionDialog] = useState(false);
 
   const currentPage = useMemo(() => {
     return settings.pages.find((p) => p.route === selectedRoute) || settings.pages[0];
@@ -343,10 +383,10 @@ export default function SiteSettingsPage() {
     const fetchDynamicIds = async () => {
       try {
         const [servicesRes, projectsRes, clientsRes, blogRes] = await Promise.allSettled([
-          servicesService.getAll({ limit: 1 }),
-          projectsService.getAll({ limit: 1 }),
+          servicesService.getAll({ page: 1, limit: 1 }),
+          projectsService.getAll({ page: 1, limit: 1 }),
           clientsService.getAll(),
-          blogService.getAll({ limit: 1 }),
+          blogService.getAll({ page: 1, limit: 1 }),
         ]);
 
         const ids: {
@@ -727,7 +767,54 @@ export default function SiteSettingsPage() {
     updateSections((sections) => sections.filter((s) => s.id !== id));
   };
 
-  const handleAdd = async () => {
+  const handleAdd = () => {
+    setShowAddSectionDialog(true);
+  };
+
+  const handleSectionSelect = async (sectionId: string, sectionName: string) => {
+    if (!currentPage) return;
+
+    setSettings((prev) => {
+      const exists = prev.pages
+        .find((p) => p.route === currentPage.route)
+        ?.sections?.some((s) => s.id === sectionId);
+      
+      if (exists) {
+        toastError('هذا القسم موجود بالفعل في هذه الصفحة');
+        return prev;
+      }
+
+      const updatedPages = prev.pages.map((p) => {
+        if (p.route === currentPage.route) {
+          const newSections = [...(p.sections || []), { 
+            id: sectionId, 
+            name: sectionName, 
+            visible: true, 
+            order: p.sections?.length || 0 
+          }];
+          return { ...p, sections: newSections };
+        }
+        return p;
+      });
+
+      const newSettings = { ...prev, pages: updatedPages };
+      
+      // Save to backend
+      persist(newSettings).catch((error) => {
+        console.error('Failed to save section:', error);
+        toastError('فشل حفظ القسم');
+      });
+      
+      return newSettings;
+    });
+
+    setShowAddSectionDialog(false);
+    toastSuccess('تم إضافة القسم بنجاح');
+  };
+
+  const handleCreateNewSection = async () => {
+    setShowAddSectionDialog(false);
+    
     const id = await dialog.prompt({
       title: 'إضافة قسم جديد',
       message: 'أدخل معرف القسم (فريد):',
@@ -742,14 +829,43 @@ export default function SiteSettingsPage() {
       placeholder: 'اسم القسم',
     });
 
-    updateSections((sections) => {
-      const exists = sections.some((s) => s.id === id);
+    if (!currentPage) return;
+
+    setSettings((prev) => {
+      const exists = prev.pages
+        .find((p) => p.route === currentPage.route)
+        ?.sections?.some((s) => s.id === id);
+      
       if (exists) {
         toastError('هذا المعرف مستخدم بالفعل');
-        return sections;
+        return prev;
       }
-      return [...sections, { id, name: name || id, visible: true, order: sections.length }];
+
+      const updatedPages = prev.pages.map((p) => {
+        if (p.route === currentPage.route) {
+          const newSections = [...(p.sections || []), { 
+            id, 
+            name: name || id, 
+            visible: true, 
+            order: p.sections?.length || 0 
+          }];
+          return { ...p, sections: newSections };
+        }
+        return p;
+      });
+
+      const newSettings = { ...prev, pages: updatedPages };
+      
+      // Save to backend
+      persist(newSettings).catch((error) => {
+        console.error('Failed to save section:', error);
+        toastError('فشل حفظ القسم');
+      });
+      
+      return newSettings;
     });
+
+    toastSuccess('تم إضافة القسم بنجاح');
   };
 
   const handleSave = async () => {
@@ -771,9 +887,31 @@ export default function SiteSettingsPage() {
     }
   };
 
-  const reloadPreview = () => {
+  const reloadPreview = async () => {
+    setIsIframeLoading(true);
+    setIframeError(null);
+    
+    // التحقق من أن الـ server يعمل قبل تحميل الـ iframe
+    try {
+      const testUrl = `${previewBase}/api/health` || `${previewBase}`;
+      const response = await fetch(testUrl, { 
+        method: 'HEAD',
+        mode: 'no-cors',
+        cache: 'no-cache'
+      });
+      // في حالة no-cors، لا يمكننا التحقق من الاستجابة، لكن على الأقل حاولنا
+    } catch (error) {
+      // لا نعرض خطأ هنا لأن no-cors قد يفشل حتى لو كان الـ server يعمل
+    }
+    
     if (iframeRef.current) {
-      iframeRef.current.src = iframeRef.current.src;
+      const currentSrc = iframeRef.current.src;
+      iframeRef.current.src = '';
+      setTimeout(() => {
+        if (iframeRef.current) {
+          iframeRef.current.src = currentSrc;
+        }
+      }, 100);
     }
   };
 
@@ -807,10 +945,38 @@ export default function SiteSettingsPage() {
       }
     }
 
-    return `${previewBase}${finalRoute}?editMode=true`;
+    // إزالة أي مسافات أو أحرف غير صالحة من الـ URL
+    const cleanBase = previewBase.trim().replace(/\/+$/, '');
+    const cleanRoute = finalRoute.startsWith('/') ? finalRoute : `/${finalRoute}`;
+    
+    return `${cleanBase}${cleanRoute}?editMode=true`;
   };
 
   const previewUrl = buildPreviewUrl(currentPage?.route || '/');
+
+  // إضافة timeout للتحقق من أن الـ iframe لم يتم تحميله
+  useEffect(() => {
+    if (isIframeLoading) {
+      // تنظيف الـ timeout السابق
+      if (timeoutRef.current) {
+        clearTimeout(timeoutRef.current);
+      }
+      
+      // إضافة timeout جديد - إذا لم يتم التحميل خلال 10 ثواني، اعرض خطأ
+      timeoutRef.current = setTimeout(() => {
+        if (isIframeLoading) {
+          setIsIframeLoading(false);
+          setIframeError(`فشل تحميل الصفحة من ${previewBase}. تأكد من أن الـ Frontend Server يعمل على هذا العنوان.`);
+        }
+      }, 10000);
+    }
+
+    return () => {
+      if (timeoutRef.current) {
+        clearTimeout(timeoutRef.current);
+      }
+    };
+  }, [isIframeLoading, previewBase]);
 
   return (
     <div className="space-y-6">
@@ -841,8 +1007,8 @@ export default function SiteSettingsPage() {
               className="w-full border-2 border-gray-200 rounded-lg px-4 py-2.5 text-gray-900 bg-white hover:border-indigo-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors"
             >
               {settings.pages.map((page) => (
-                <option key={page.route} value={page.route}>
-                  {page.name} ({page.route})
+                <option key={typeof page.route === 'string' ? page.route : String(page.route || '')} value={typeof page.route === 'string' ? page.route : String(page.route || '')}>
+                  {typeof page.name === 'string' ? page.name : String(page.name || '')} ({typeof page.route === 'string' ? page.route : String(page.route || '')})
                 </option>
               ))}
             </select>
@@ -875,14 +1041,14 @@ export default function SiteSettingsPage() {
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 mb-1.5">
                         <span className="inline-flex items-center justify-center w-6 h-6 text-xs font-bold text-indigo-600 bg-indigo-100 rounded-full">
-                          {section.order ?? index}
+                          {typeof section.order === 'number' ? section.order : index}
                         </span>
                         <h3
                           className={`font-semibold text-base truncate ${
                             section.visible === false ? 'text-gray-500' : 'text-gray-900'
                           }`}
                         >
-                          {section.name || section.id}
+                          {typeof section.name === 'string' ? section.name : (typeof section.id === 'string' ? section.id : String(section.id || ''))}
                         </h3>
                       </div>
                       <div className="flex items-center gap-2 mt-2">
@@ -905,7 +1071,7 @@ export default function SiteSettingsPage() {
                             </>
                           )}
                         </span>
-                        <span className="text-xs text-gray-400 font-mono">{section.id}</span>
+                        <span className="text-xs text-gray-400 font-mono">{typeof section.id === 'string' ? section.id : String(section.id || '')}</span>
                       </div>
                     </div>
 
@@ -1001,9 +1167,18 @@ export default function SiteSettingsPage() {
               <div className="flex items-center space-x-2">
                 <input
                   value={previewBase}
-                  onChange={(e) => setPreviewBase(e.target.value)}
+                  onChange={(e) => {
+                    setPreviewBase(e.target.value);
+                    setIsIframeLoading(true);
+                    setIframeError(null);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      reloadPreview();
+                    }
+                  }}
                   className="border rounded-md px-2 py-1 text-sm text-gray-900 w-64"
-                  placeholder="Preview base URL"
+                  placeholder="http://localhost:3000"
                 />
                 <button
                   onClick={reloadPreview}
@@ -1015,17 +1190,60 @@ export default function SiteSettingsPage() {
               </div>
             </div>
 
-            <div className="rounded-md overflow-hidden border">
+            <div className="rounded-md overflow-hidden border relative">
+              {iframeError && (
+                <div className="absolute inset-0 bg-red-50 border-2 border-red-200 rounded-md flex flex-col items-center justify-center p-6 z-10">
+                  <div className="text-red-600 text-center">
+                    <p className="font-semibold text-lg mb-2">⚠️ خطأ في الاتصال</p>
+                    <p className="text-sm mb-4">{iframeError}</p>
+                    <div className="text-xs text-gray-600 space-y-1">
+                      <p>• تأكد من أن الـ Frontend Server يعمل على: {previewBase}</p>
+                      <p>• تحقق من أن الـ URL صحيح</p>
+                      <p>• جرب تغيير الـ URL في الحقل أعلاه</p>
+                    </div>
+                  </div>
+                </div>
+              )}
+              {isIframeLoading && !iframeError && (
+                <div className="absolute inset-0 bg-gray-50 flex items-center justify-center z-5">
+                  <div className="text-center">
+                    <RefreshCw className="h-8 w-8 animate-spin text-indigo-600 mx-auto mb-2" />
+                    <p className="text-sm text-gray-600">جاري تحميل المعاينة...</p>
+                  </div>
+                </div>
+              )}
               <iframe
                 ref={iframeRef}
                 src={previewUrl}
                 className="w-full min-h-[600px]"
                 title="Page preview"
+                onLoad={() => {
+                  setIsIframeLoading(false);
+                  setIframeError(null);
+                  // التحقق من أن الـ iframe تم تحميله بنجاح
+                  try {
+                    if (iframeRef.current?.contentWindow) {
+                      // الـ iframe تم تحميله بنجاح
+                    }
+                  } catch (e) {
+                    // CORS error - هذا طبيعي إذا كان الـ server يعمل
+                    setIsIframeLoading(false);
+                  }
+                }}
+                onError={() => {
+                  setIsIframeLoading(false);
+                  setIframeError(`فشل تحميل الصفحة من ${previewBase}. تأكد من أن الـ server يعمل.`);
+                }}
               />
             </div>
             <p className="mt-2 text-sm text-gray-500">
               أثناء المعاينة: اضغط على النص لتعديله، أو على الصور لتغيير الـ URL مباشرة.
             </p>
+            {previewBase && (
+              <p className="mt-1 text-xs text-gray-400">
+                المعاينة من: <span className="font-mono">{previewUrl}</span>
+              </p>
+            )}
           </div>
 
           {/* SEO Settings */}
@@ -1502,6 +1720,14 @@ export default function SiteSettingsPage() {
       {loading && (
         <div className="text-sm text-gray-600">جارٍ تحميل الإعدادات من الخادم...</div>
       )}
+
+      <AddSectionDialog
+        isOpen={showAddSectionDialog}
+        pages={settings.pages}
+        currentPageRoute={currentPage?.route || '/'}
+        onConfirm={handleSectionSelect}
+        onCancel={() => setShowAddSectionDialog(false)}
+      />
     </div>
   );
 }

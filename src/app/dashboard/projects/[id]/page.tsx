@@ -132,7 +132,7 @@ export default function ProjectFormPage() {
       const [clientsData, teamData, servicesData] = await Promise.all([
         clientsService.getAll(),
         teamService.getAll().catch(() => []),
-        servicesService.getAll({ limit: 100 }).catch(() => ({ data: [] })),
+        servicesService.getAll({ page: 1, limit: 100 }).catch(() => ({ data: [] })),
       ]);
       setClients(Array.isArray(clientsData) ? clientsData : []);
       setTeamMembers(Array.isArray(teamData) ? teamData : []);
@@ -551,25 +551,39 @@ export default function ProjectFormPage() {
 
             <div>
               <label className="block text-sm font-medium text-gray-700">Services</label>
-              <select
-                multiple
-                {...register('services')}
-                onChange={(e) => {
-                  const selectedOptions = Array.from(e.target.selectedOptions, option => option.value);
-                  setValue('services', selectedOptions);
-                }}
-                value={watch('services') || []}
-                className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-indigo-500 min-h-[100px]"
-                size={5}
-              >
-                {services.filter(service => service._id).map((service, index) => (
-                  <option key={service._id || `service-${index}`} value={service._id}>
-                    {service.category}
-                  </option>
-                ))}
-              </select>
+              <div className="mt-2 space-y-2 max-h-[200px] overflow-y-auto border border-gray-300 rounded-md p-3">
+                {services.filter(service => service._id).length === 0 ? (
+                  <p className="text-sm text-gray-500">لا توجد خدمات متاحة</p>
+                ) : (
+                  services.filter(service => service._id).map((service, index) => {
+                    const selectedServices = watch('services') || [];
+                    const isChecked = selectedServices.includes(service._id);
+                    return (
+                      <label
+                        key={service._id || `service-${index}`}
+                        className="flex items-center space-x-2 p-2 hover:bg-gray-50 rounded cursor-pointer"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={isChecked}
+                          onChange={(e) => {
+                            const currentServices = watch('services') || [];
+                            if (e.target.checked) {
+                              setValue('services', [...currentServices, service._id]);
+                            } else {
+                              setValue('services', currentServices.filter((id: string) => id !== service._id));
+                            }
+                          }}
+                          className="h-4 w-4 text-indigo-600 focus:ring-indigo-500 border-gray-300 rounded"
+                        />
+                        <span className="text-sm text-gray-700">{service.category}</span>
+                      </label>
+                    );
+                  })
+                )}
+              </div>
               <p className="mt-1 text-xs text-gray-500">
-                اضغط Ctrl (أو Cmd على Mac) لاختيار عدة خدمات. الخدمات اختيارية - يمكنك تركها فارغة.
+                الخدمات اختيارية - يمكنك تركها فارغة.
               </p>
               {errors.services && <p className="mt-1 text-sm text-red-600">{errors.services.message}</p>}
             </div>

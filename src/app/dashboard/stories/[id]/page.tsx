@@ -22,8 +22,9 @@ const storySchema = z.object({
 type StoryForm = z.infer<typeof storySchema>;
 
 interface Service {
-  _id: string;
-  title: string;
+  _id?: string;
+  id?: string;
+  category: string | { _id?: string; category?: string; name?: string };
   [key: string]: unknown;
 }
 
@@ -33,6 +34,7 @@ export default function StoryFormPage() {
   const id = params.id as string;
   const isEdit = id !== 'new';
   const [services, setServices] = useState<Service[]>([]);
+  const [loadingServices, setLoadingServices] = useState(true);
 
   const {
     register,
@@ -49,10 +51,33 @@ export default function StoryFormPage() {
 
   const fetchServices = async () => {
     try {
-      const response = await servicesService.getAll({ limit: 1000 });
-      setServices(response.data || []);
+      setLoadingServices(true);
+      // Try with page and limit first (as used in services/page.tsx)
+      const response = await servicesService.getAll({ page: 1, limit: 100 });
+      // Handle both array response and object with data property
+      const servicesData = Array.isArray(response) ? response : (response?.data || []);
+      setServices(servicesData);
     } catch (error) {
       console.error('Error fetching services:', error);
+      // Try without page/limit as fallback
+      try {
+        const fallbackResponse = await servicesService.getAll();
+        const fallbackData = Array.isArray(fallbackResponse) ? fallbackResponse : (fallbackResponse?.data || []);
+        setServices(fallbackData);
+      } catch (fallbackError) {
+        console.error('Error fetching services (fallback):', fallbackError);
+        // Log more details about the error
+        if (fallbackError && typeof fallbackError === 'object' && 'response' in fallbackError) {
+          const axiosError = fallbackError as { response?: { data?: unknown; status?: number } };
+          console.error('API Error details:', {
+            status: axiosError.response?.status,
+            data: axiosError.response?.data,
+          });
+        }
+        toastError('فشل تحميل الخدمات. تأكد من أن الـ API يعمل بشكل صحيح.');
+      }
+    } finally {
+      setLoadingServices(false);
     }
   };
 
@@ -60,10 +85,23 @@ export default function StoryFormPage() {
     try {
       const story = await storiesService.getById(id);
       Object.keys(story).forEach((key) => {
-        setValue(key as keyof StoryForm, story[key]);
+        if (key === 'serviceId') {
+          // Handle case where serviceId might be an object
+          const serviceIdValue = story[key];
+          if (typeof serviceIdValue === 'string') {
+            setValue('serviceId', serviceIdValue);
+          } else if (typeof serviceIdValue === 'object' && serviceIdValue !== null && '_id' in serviceIdValue) {
+            setValue('serviceId', String(serviceIdValue._id || ''));
+          } else {
+            setValue('serviceId', String(serviceIdValue || ''));
+          }
+        } else {
+          setValue(key as keyof StoryForm, story[key]);
+        }
       });
     } catch (error) {
       console.error('Error fetching story:', error);
+      toastError('فشل تحميل القصة');
       router.push('/dashboard/stories');
     }
   };
@@ -107,13 +145,23 @@ export default function StoryFormPage() {
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700">Service *</label>
-            <select {...register('serviceId')} className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-gray-900">
-              <option value="">Select a service</option>
-              {services.map((service) => (
-                <option key={service._id} value={service._id}>
-                  {service.title}
-                </option>
-              ))}
+            <select {...register('serviceId')} disabled={loadingServices} className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-gray-900 disabled:bg-gray-100 disabled:cursor-not-allowed">
+              <option value="">{loadingServices ? 'Loading services...' : 'Select a service'}</option>
+              {services.map((service) => {
+                const serviceId = typeof service._id === 'string' ? service._id : (service.id ? String(service.id) : '');
+                // Extract category name - handle both string and object
+                let serviceName = 'Untitled';
+                if (typeof service.category === 'string') {
+                  serviceName = service.category;
+                } else if (typeof service.category === 'object' && service.category !== null) {
+                  serviceName = service.category.category || service.category.name || 'Untitled';
+                }
+                return (
+                  <option key={serviceId} value={serviceId}>
+                    {serviceName}
+                  </option>
+                );
+              })}
             </select>
             {errors.serviceId && <p className="mt-1 text-sm text-red-600">{errors.serviceId.message}</p>}
           </div>

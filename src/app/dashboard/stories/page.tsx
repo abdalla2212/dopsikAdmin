@@ -13,7 +13,7 @@ interface Story {
   type: string;
   mediaUrl: string;
   thumbnail?: string;
-  serviceId: string;
+  serviceId: string | { _id?: string; category?: string } | unknown;
   title?: string;
   description?: string;
   isActive: boolean;
@@ -21,8 +21,9 @@ interface Story {
 }
 
 interface Service {
-  _id: string;
-  title: string;
+  _id?: string;
+  id?: string;
+  category: string | { _id?: string; category?: string; name?: string };
   [key: string]: unknown;
 }
 
@@ -40,7 +41,7 @@ export default function StoriesPage() {
       setLoading(true);
       const [storiesData, servicesData] = await Promise.all([
         storiesService.getAll(),
-        servicesService.getAll({ limit: 100 }),
+        servicesService.getAll({ page: 1, limit: 100 }),
       ]);
       // storiesService.getAll() returns array directly after unwrap
       setStories(Array.isArray(storiesData) ? storiesData : []);
@@ -53,9 +54,19 @@ export default function StoriesPage() {
     }
   };
 
-  const getServiceName = (serviceId: string) => {
-    const service = services.find((s) => s._id === serviceId);
-    return service?.title || serviceId;
+  const getServiceName = (serviceId: string | { _id?: string; category?: string } | unknown) => {
+    // Handle case where serviceId might be an object
+    const id = typeof serviceId === 'string' ? serviceId : (typeof serviceId === 'object' && serviceId !== null && '_id' in serviceId ? String(serviceId._id || '') : String(serviceId || ''));
+    const service = services.find((s) => (s._id || s.id) === id);
+    if (!service) return id;
+    
+    // Extract category name - handle both string and object
+    if (typeof service.category === 'string') {
+      return service.category;
+    } else if (typeof service.category === 'object' && service.category !== null) {
+      return service.category.category || service.category.name || id;
+    }
+    return id;
   };
 
   const handleDelete = async (id: string) => {
@@ -121,7 +132,7 @@ export default function StoriesPage() {
                         <div className="relative h-12 w-12">
                           <Image
                             src={story.thumbnail}
-                            alt={story.title || 'Story thumbnail'}
+                            alt={typeof story.title === 'string' ? story.title : 'Story thumbnail'}
                             fill
                             className="object-cover rounded"
                             unoptimized
@@ -129,20 +140,20 @@ export default function StoriesPage() {
                         </div>
                       ) : (
                         <div className="h-12 w-12 bg-gray-200 rounded flex items-center justify-center text-xs text-gray-500">
-                          {story.type}
+                          {typeof story.type === 'string' ? story.type : String(story.type || '')}
                         </div>
                       )}
                     </td>
                     <td className="px-6 py-4">
-                      <div className="text-sm font-medium text-gray-900">{story.title || 'Untitled'}</div>
+                      <div className="text-sm font-medium text-gray-900">{typeof story.title === 'string' ? story.title : 'Untitled'}</div>
                       {story.description && (
-                        <div className="text-sm text-gray-500 max-w-md truncate">{story.description}</div>
+                        <div className="text-sm text-gray-500 max-w-md truncate">{typeof story.description === 'string' ? story.description : String(story.description || '')}</div>
                       )}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                       {getServiceName(story.serviceId)}
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{story.type}</td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{typeof story.type === 'string' ? story.type : String(story.type || '')}</td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <span
                         className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${

@@ -30,9 +30,9 @@ export default function DashboardPage() {
     const fetchStats = async () => {
       try {
         const [projects, blog, services, contacts, clients, team] = await Promise.all([
-          projectsService.getAll({ limit: 1 }).catch(() => ({ total: 0 })),
-          blogService.getAll({ limit: 1 }).catch(() => ({ total: 0 })),
-          servicesService.getAll({ limit: 1 }).catch(() => ({ total: 0 })),
+          projectsService.getAll({ page: 1, limit: 1 }).catch(() => ({ total: 0 })),
+          blogService.getAll({ page: 1, limit: 1 }).catch(() => ({ total: 0 })),
+          servicesService.getAll({ page: 1, limit: 1 }).catch(() => ({ total: 0 })),
           contactService.getAll().catch(() => []),
           clientsService.getAll().catch(() => []),
           teamService.getAll().catch(() => []),
