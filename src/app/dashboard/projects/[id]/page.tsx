@@ -211,7 +211,7 @@ export default function ProjectFormPage() {
             setValue(key as keyof ProjectForm, value as { en: string; ar: string });
           } else if (typeof value === 'string') {
             // Backward compatibility: if it's a string, set both languages to the same value
-            setValue(key as keyof ProjectForm, { en: value, ar: value } as any);
+            setValue(key as keyof ProjectForm, { en: value, ar: value } as { en: string; ar: string });
           }
         } else if (key !== 'service' && key !== 'category') {
           setValue(key as keyof ProjectForm, project[key]);

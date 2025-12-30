@@ -59,7 +59,8 @@ export default function ServiceFormPage() {
           if (typeof value === 'object' && value !== null && ('en' in value || 'ar' in value)) {
             setValue(key as keyof ServiceForm, value as { en: string; ar: string });
           } else if (typeof value === 'string') {
-            setValue(key as keyof ServiceForm, { en: value, ar: value } as any);
+            const multilingualValue: { en: string; ar: string } = { en: value, ar: value };
+            setValue(key as 'description' | 'longDescription', multilingualValue);
           }
         } else if (key === 'categoryAr') {
           setValue('categoryAr', service[key]);
