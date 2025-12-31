@@ -2,8 +2,10 @@
 
 import { useEffect, useState, useCallback } from 'react';
 import { servicesService } from '@/lib/api-services';
-import { Plus, Edit, Search } from 'lucide-react';
+import { Plus, Edit, Search, Trash2 } from 'lucide-react';
 import Link from 'next/link';
+import { toastError, toastSuccess } from '@/lib/toast';
+import { dialog } from '@/lib/dialog';
 
 interface Service {
   _id?: string;
@@ -69,6 +71,23 @@ export default function ServicesPage() {
   }, []);
 
   const totalPages = Math.ceil(total / limit);
+
+  const handleDelete = async (id: string) => {
+    const confirmed = await dialog.confirm({
+      title: 'حذف الخدمة',
+      message: 'هل أنت متأكد من حذف هذه الخدمة؟',
+      variant: 'danger',
+    });
+    if (!confirmed) return;
+    try {
+      await servicesService.delete(id);
+      toastSuccess('تم حذف الخدمة بنجاح');
+      fetchServices();
+    } catch (error) {
+      console.error('Error deleting service:', error);
+      toastError('فشل حذف الخدمة');
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -156,9 +175,17 @@ export default function ServicesPage() {
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{service.order || 0}</td>
                       <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                        <Link href={`/dashboard/services/${service._id || service.id}`} className="text-indigo-600 hover:text-indigo-900 mr-4">
-                          <Edit className="h-5 w-5 inline" />
-                        </Link>
+                        <div className="flex items-center justify-end gap-4">
+                          <Link href={`/dashboard/services/${service._id || service.id}`} className="text-indigo-600 hover:text-indigo-900">
+                            <Edit className="h-5 w-5 inline" />
+                          </Link>
+                          <button
+                            onClick={() => handleDelete(service._id || service.id)}
+                            className="text-red-600 hover:text-red-900"
+                          >
+                            <Trash2 className="h-5 w-5 inline" />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}

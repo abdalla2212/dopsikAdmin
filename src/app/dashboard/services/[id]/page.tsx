@@ -14,8 +14,7 @@ const multilingualTextSchema = z.object({
 });
 
 const serviceSchema = z.object({
-  category: z.string().min(1, 'Category is required'),
-  categoryAr: z.string().min(1, 'Category AR is required'),
+  category: multilingualTextSchema,
   description: multilingualTextSchema.optional(),
   longDescription: multilingualTextSchema.optional(),
   videoUrl: z.union([
@@ -44,6 +43,7 @@ export default function ServiceFormPage() {
   } = useForm<ServiceForm>({
     resolver: zodResolver(serviceSchema),
     defaultValues: {
+      category: { en: '', ar: '' },
       isActive: true,
       order: 0,
     },
@@ -53,17 +53,15 @@ export default function ServiceFormPage() {
     try {
       const service = await servicesService.getById(id);
       Object.keys(service).forEach((key) => {
-        if (key === 'description' || key === 'longDescription') {
+        if (key === 'category' || key === 'description' || key === 'longDescription') {
           // Handle multilingual fields
           const value = service[key];
           if (typeof value === 'object' && value !== null && ('en' in value || 'ar' in value)) {
             setValue(key as keyof ServiceForm, value as { en: string; ar: string });
           } else if (typeof value === 'string') {
             const multilingualValue: { en: string; ar: string } = { en: value, ar: value };
-            setValue(key as 'description' | 'longDescription', multilingualValue);
+            setValue(key as 'category' | 'description' | 'longDescription', multilingualValue);
           }
-        } else if (key === 'categoryAr') {
-          setValue('categoryAr', service[key]);
         } else {
           setValue(key as keyof ServiceForm, service[key]);
         }
@@ -86,7 +84,6 @@ export default function ServiceFormPage() {
       // Clean up data - remove empty strings and undefined values
       const cleanedData: Record<string, unknown> = {
         category: data.category,
-        categoryAr: data.categoryAr,
         isActive: data.isActive ?? true,
         order: data.order ?? 0,
       };
@@ -127,18 +124,22 @@ export default function ServiceFormPage() {
       <h1 className="text-3xl font-bold text-gray-900">{isEdit ? 'Edit Service' : 'New Service'}</h1>
       <form onSubmit={handleSubmit(onSubmit)} className="bg-white shadow rounded-lg p-6 space-y-6">
         <div className="space-y-6">
-          {/* Category and Category AR - Side by Side */}
-          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">Category *</label>
-              <input {...register('category')} className="block w-full rounded-md border border-gray-300 px-3 py-2" />
-              {errors.category && <p className="mt-1 text-sm text-red-600">{errors.category.message}</p>}
+          {/* Category - Full Width with Side by Side Languages */}
+          <div className="space-y-4">
+            <label className="block text-sm font-medium text-gray-700">Category *</label>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label className="block text-xs text-gray-500 mb-1">English</label>
+                <input {...register('category.en')} className="block w-full rounded-md border border-gray-300 px-3 py-2" placeholder="Category (English)" />
+                {errors.category?.en && <p className="mt-1 text-sm text-red-600">{errors.category.en.message}</p>}
+              </div>
+              <div>
+                <label className="block text-xs text-gray-500 mb-1">العربية</label>
+                <input {...register('category.ar')} dir="rtl" className="block w-full rounded-md border border-gray-300 px-3 py-2" placeholder="الفئة (عربي)" />
+                {errors.category?.ar && <p className="mt-1 text-sm text-red-600">{errors.category.ar.message}</p>}
+              </div>
             </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">Category AR *</label>
-              <input {...register('categoryAr')} dir="rtl" className="block w-full rounded-md border border-gray-300 px-3 py-2" />
-              {errors.categoryAr && <p className="mt-1 text-sm text-red-600">{errors.categoryAr.message}</p>}
-            </div>
+            {errors.category && !errors.category.en && !errors.category.ar && <p className="mt-1 text-sm text-red-600">{errors.category.message}</p>}
           </div>
 
           {/* Order - Full Width */}
