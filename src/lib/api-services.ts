@@ -294,12 +294,35 @@ export { usersService } from './users.service';
 // Upload API
 export const uploadService = {
   uploadImage: async (file: File): Promise<string> => {
+    console.log('📤 Starting image upload from frontend...', {
+      fileName: file.name,
+      fileSize: file.size,
+      fileType: file.type,
+    });
+
     const formData = new FormData();
     formData.append('file', file);
-    // Don't set Content-Type header - axios interceptor will handle it automatically for FormData
-    const response = await api.post('/upload/image', formData);
-    const result = unwrap(response) as { url: string };
-    return result.url;
+    
+    try {
+      // Don't set Content-Type header - axios interceptor will handle it automatically for FormData
+      const response = await api.post('/upload/image', formData, {
+        timeout: 60000, // 60 seconds timeout
+      });
+      const result = unwrap(response) as { url: string };
+      console.log('✅ Upload successful:', { url: result.url?.substring(0, 50) + '...' });
+      return result.url;
+    } catch (error) {
+      console.error('❌ Upload error from frontend:', error);
+      const errorResponse = (error as any)?.response;
+      if (errorResponse) {
+        console.error('Error response:', {
+          status: errorResponse.status,
+          statusText: errorResponse.statusText,
+          data: errorResponse.data,
+        });
+      }
+      throw error;
+    }
   },
   uploadImages: async (files: File[]): Promise<string[]> => {
     const formData = new FormData();

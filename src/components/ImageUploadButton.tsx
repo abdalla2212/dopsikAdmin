@@ -48,10 +48,40 @@ export default function ImageUploadButton({
       }
     } catch (error) {
       console.error('Image upload error:', error);
-      const errorMessage = 
-        (error as { response?: { data?: { message?: string } } })?.response?.data?.message || 
-        (error as { message?: string })?.message || 
-        'فشل رفع الصورة';
+      
+      // Extract error message from response
+      const errorResponse = (error as any)?.response;
+      let errorMessage = 'فشل رفع الصورة';
+      
+      if (errorResponse) {
+        const data = errorResponse.data;
+        if (data?.message) {
+          // Handle array of messages
+          if (Array.isArray(data.message)) {
+            errorMessage = data.message.join(', ');
+          } else {
+            errorMessage = data.message;
+          }
+        } else if (data?.error) {
+          errorMessage = data.error;
+        } else if (errorResponse.status === 500) {
+          errorMessage = 'خطأ في الخادم. يرجى التحقق من إعدادات Cloudinary في Vercel Dashboard';
+        } else if (errorResponse.status === 401) {
+          errorMessage = 'غير مصرح. يرجى تسجيل الدخول مرة أخرى';
+        } else if (errorResponse.status === 400) {
+          errorMessage = 'طلب غير صحيح. يرجى التحقق من الملف';
+        }
+      } else if ((error as any)?.message) {
+        errorMessage = (error as any).message;
+      }
+      
+      console.error('Error details:', {
+        status: errorResponse?.status,
+        statusText: errorResponse?.statusText,
+        data: errorResponse?.data,
+        message: errorMessage,
+      });
+      
       toastError(`فشل رفع الصورة: ${errorMessage}`);
     } finally {
       setUploading(false);
