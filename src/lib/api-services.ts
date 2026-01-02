@@ -303,17 +303,52 @@ export const uploadService = {
     const formData = new FormData();
     formData.append('file', file);
     
+    // Debug: Log FormData contents
+    console.log('📋 FormData created:', {
+      hasFile: file instanceof File,
+      fileName: file.name,
+      fileSize: file.size,
+      fileType: file.type,
+      // Note: FormData entries can't be logged directly, but we know we appended 'file'
+    });
+    
     try {
       // Don't set Content-Type header - axios interceptor will handle it automatically for FormData
       const response = await api.post('/upload/image', formData, {
         timeout: 60000, // 60 seconds timeout
       });
-      const result = unwrap(response) as { url: string };
-      console.log('✅ Upload successful:', { url: result.url?.substring(0, 50) + '...' });
-      return result.url;
+      
+      console.log('📥 Upload response:', {
+        status: response.status,
+        statusText: response.statusText,
+        hasData: !!response.data,
+      });
+      
+      console.log('📦 Raw response data:', response.data);
+      const result = unwrap(response) as { url: string } | string;
+      console.log('📦 Unwrapped result:', result);
+      
+      // Handle different response formats
+      let imageUrl: string;
+      if (typeof result === 'string') {
+        imageUrl = result;
+      } else if (result && typeof result === 'object' && 'url' in result) {
+        imageUrl = result.url;
+      } else {
+        console.error('❌ Unexpected response format:', result);
+        throw new Error('Unexpected response format from upload endpoint');
+      }
+      
+      if (!imageUrl || typeof imageUrl !== 'string') {
+        console.error('❌ Invalid URL in response:', imageUrl);
+        throw new Error('No valid URL returned from upload endpoint');
+      }
+      
+      console.log('✅ Upload successful:', { url: imageUrl.substring(0, 50) + '...' });
+      return imageUrl;
     } catch (error) {
       console.error('❌ Upload error from frontend:', error);
-      const errorResponse = (error as any)?.response;
+      const errorResponse = (error as { response?: { status?: number; statusText?: string; data?: unknown } })?.response;
       if (errorResponse) {
         console.error('Error response:', {
           status: errorResponse.status,
