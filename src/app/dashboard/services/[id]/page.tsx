@@ -18,6 +18,11 @@ const serviceSchema = z.object({
   category: multilingualTextSchema,
   description: multilingualTextSchema.optional(),
   longDescription: multilingualTextSchema.optional(),
+  imageUrl: z.union([
+    z.string().url('Must be a valid URL'),
+    z.literal(''),
+    z.undefined(),
+  ]).optional(),
   videoUrl: z.union([
     z.string().url('Must be a valid URL'),
     z.literal(''),
@@ -95,6 +100,11 @@ export default function ServiceFormPage() {
       }
       if (data.longDescription) {
         cleanedData.longDescription = data.longDescription;
+      }
+
+      // Only include imageUrl if it's a valid non-empty URL
+      if (data.imageUrl && data.imageUrl.trim() && data.imageUrl !== '') {
+        cleanedData.imageUrl = data.imageUrl.trim();
       }
 
       // Only include videoUrl if it's a valid non-empty URL
@@ -183,11 +193,23 @@ export default function ServiceFormPage() {
             </div>
           </div>
 
+          {/* Image URL - Full Width */}
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-2">Image URL (for listing page)</label>
+            <div className="flex gap-2">
+              <input {...register('imageUrl')} type="url" className="flex-1 block w-full rounded-md border border-gray-300 px-3 py-2" placeholder="Image URL for service listing" />
+              <ImageUploadButton
+                onUploadComplete={(url) => setValue('imageUrl', url)}
+              />
+            </div>
+            {errors.imageUrl && <p className="mt-1 text-sm text-red-600">{errors.imageUrl.message}</p>}
+          </div>
+
           {/* Video URL - Full Width */}
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">Video URL</label>
+            <label className="block text-sm font-medium text-gray-700 mb-2">Video URL (for detail page)</label>
             <div className="flex gap-2">
-              <input {...register('videoUrl')} type="url" className="flex-1 block w-full rounded-md border border-gray-300 px-3 py-2" />
+              <input {...register('videoUrl')} type="url" className="flex-1 block w-full rounded-md border border-gray-300 px-3 py-2" placeholder="Video URL for service detail page" />
               <ImageUploadButton
                 onUploadComplete={(url) => setValue('videoUrl', url)}
               />
