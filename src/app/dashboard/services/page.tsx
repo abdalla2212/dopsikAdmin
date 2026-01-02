@@ -10,17 +10,25 @@ import { dialog } from '@/lib/dialog';
 interface Service {
   _id?: string;
   id: string;
-  category: string | { _id?: string; category?: string; name?: string };
-  longDescription?: string;
+  category: string | { _id?: string; category?: string; name?: string; en?: string; ar?: string };
+  longDescription?: string | { en?: string; ar?: string };
   videoUrl?: string;
   isActive: boolean;
   order: number;
 }
 
 // Helper function to extract category name
-const getCategoryName = (category: string | { _id?: string; category?: string; name?: string } | undefined): string => {
+const getCategoryName = (category: string | { _id?: string; category?: string; name?: string; en?: string; ar?: string } | undefined): string => {
   if (!category) return '-';
   if (typeof category === 'string') return category;
+  // Handle multilingual category structure { en: string, ar: string }
+  if ('en' in category || 'ar' in category) {
+    const parts: string[] = [];
+    if (category.en) parts.push(category.en);
+    if (category.ar) parts.push(category.ar);
+    return parts.length > 0 ? parts.join(' / ') : '-';
+  }
+  // Handle legacy structure
   return category.category || category.name || '-';
 };
 
@@ -152,7 +160,9 @@ export default function ServicesPage() {
                       </td>
                       <td className="px-6 py-4">
                         <div className="text-sm text-gray-500 max-w-xs truncate">
-                          {service.longDescription || '-'}
+                          {typeof service.longDescription === 'object' && service.longDescription !== null
+                            ? (service.longDescription.en || service.longDescription.ar || '-')
+                            : (service.longDescription || '-')}
                         </div>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">

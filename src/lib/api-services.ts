@@ -296,11 +296,8 @@ export const uploadService = {
   uploadImage: async (file: File): Promise<string> => {
     const formData = new FormData();
     formData.append('file', file);
-    const response = await api.post('/upload/image', formData, {
-      headers: {
-        'Content-Type': 'multipart/form-data',
-      },
-    });
+    // Don't set Content-Type header - axios interceptor will handle it automatically for FormData
+    const response = await api.post('/upload/image', formData);
     const result = unwrap(response) as { url: string };
     return result.url;
   },
@@ -309,11 +306,8 @@ export const uploadService = {
     files.forEach((file) => {
       formData.append('files', file);
     });
-    const response = await api.post('/upload/images', formData, {
-      headers: {
-        'Content-Type': 'multipart/form-data',
-      },
-    });
+    // Don't set Content-Type header - axios interceptor will handle it automatically for FormData
+    const response = await api.post('/upload/images', formData);
     const result = unwrap(response) as { urls: string[] };
     return result.urls;
   },

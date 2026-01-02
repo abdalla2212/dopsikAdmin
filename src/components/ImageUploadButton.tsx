@@ -2,7 +2,7 @@
 
 import { useState, useRef } from 'react';
 import { Upload, Loader2 } from 'lucide-react';
-import api from '@/lib/api';
+import { uploadService } from '@/lib/api-services';
 import { toastError, toastSuccess } from '@/lib/toast';
 
 interface ImageUploadButtonProps {
@@ -37,17 +37,9 @@ export default function ImageUploadButton({
     }
 
     setUploading(true);
-    const formData = new FormData();
-    formData.append('file', file);
 
     try {
-      const response = await api.post('/upload/image', formData, {
-        headers: {
-          'Content-Type': 'multipart/form-data',
-        },
-      });
-
-      const imageUrl = response.data?.url || response.data?.data?.url;
+      const imageUrl = await uploadService.uploadImage(file);
       if (imageUrl) {
         onUploadComplete(imageUrl);
         toastSuccess('تم رفع الصورة بنجاح');
