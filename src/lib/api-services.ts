@@ -294,40 +294,32 @@ export { usersService } from './users.service';
 // Upload API
 export const uploadService = {
   uploadImage: async (file: File): Promise<string> => {
-    console.log('📤 Starting image upload from frontend...', {
-      fileName: file.name,
-      fileSize: file.size,
-      fileType: file.type,
-    });
+    // Validate file
+    if (!file || !(file instanceof File)) {
+      throw new Error('Invalid file provided');
+    }
+
+    // Validate file type
+    if (!file.type.startsWith('image/')) {
+      throw new Error('File must be an image');
+    }
+
+    // Validate file size (10MB limit)
+    const maxSize = 10 * 1024 * 1024;
+    if (file.size > maxSize) {
+      throw new Error(`File size must be less than ${maxSize / 1024 / 1024}MB`);
+    }
 
     const formData = new FormData();
     formData.append('file', file);
-    
-    // Debug: Log FormData contents
-    console.log('📋 FormData created:', {
-      hasFile: file instanceof File,
-      fileName: file.name,
-      fileSize: file.size,
-      fileType: file.type,
-      // Note: FormData entries can't be logged directly, but we know we appended 'file'
-    });
-    
+
     try {
-      // Don't set Content-Type header - axios interceptor will handle it automatically for FormData
       const response = await api.post('/upload/image', formData, {
         timeout: 60000, // 60 seconds timeout
       });
-      
-      console.log('📥 Upload response:', {
-        status: response.status,
-        statusText: response.statusText,
-        hasData: !!response.data,
-      });
-      
-      console.log('📦 Raw response data:', response.data);
+
       const result = unwrap(response) as { url: string } | string;
-      console.log('📦 Unwrapped result:', result);
-      
+
       // Handle different response formats
       let imageUrl: string;
       if (typeof result === 'string') {
@@ -335,39 +327,92 @@ export const uploadService = {
       } else if (result && typeof result === 'object' && 'url' in result) {
         imageUrl = result.url;
       } else {
-        console.error('❌ Unexpected response format:', result);
         throw new Error('Unexpected response format from upload endpoint');
       }
-      
+
       if (!imageUrl || typeof imageUrl !== 'string') {
-        console.error('❌ Invalid URL in response:', imageUrl);
         throw new Error('No valid URL returned from upload endpoint');
       }
-      
-      console.log('✅ Upload successful:', { url: imageUrl.substring(0, 50) + '...' });
+
       return imageUrl;
     } catch (error) {
-      console.error('❌ Upload error from frontend:', error);
-      const errorResponse = (error as { response?: { status?: number; statusText?: string; data?: unknown } })?.response;
-      if (errorResponse) {
-        console.error('Error response:', {
-          status: errorResponse.status,
-          statusText: errorResponse.statusText,
-          data: errorResponse.data,
-        });
+      // Extract user-friendly error message
+      const errorResponse = (error as {
+        response?: { status?: number; data?: { message?: string } };
+        message?: string;
+      })?.response;
+
+      if (errorResponse?.data?.message) {
+        throw new Error(errorResponse.data.message);
       }
-      throw error;
+
+      if (errorResponse?.status === 400) {
+        throw new Error('Invalid file. Please check file type and size.');
+      }
+
+      if (errorResponse?.status === 500) {
+        throw new Error(
+          'Upload failed. Please check Cloudinary configuration or try again later.',
+        );
+      }
+
+      throw error instanceof Error
+        ? error
+        : new Error('Failed to upload image');
     }
   },
   uploadImages: async (files: File[]): Promise<string[]> => {
+    if (!files || files.length === 0) {
+      throw new Error('No files provided');
+    }
+
+    // Validate all files
+    files.forEach((file, index) => {
+      if (!file || !(file instanceof File)) {
+        throw new Error(`Invalid file at index ${index}`);
+      }
+      if (!file.type.startsWith('image/')) {
+        throw new Error(`File at index ${index} must be an image`);
+      }
+      const maxSize = 10 * 1024 * 1024;
+      if (file.size > maxSize) {
+        throw new Error(
+          `File at index ${index} exceeds size limit of ${maxSize / 1024 / 1024}MB`,
+        );
+      }
+    });
+
     const formData = new FormData();
     files.forEach((file) => {
       formData.append('files', file);
     });
-    // Don't set Content-Type header - axios interceptor will handle it automatically for FormData
-    const response = await api.post('/upload/images', formData);
-    const result = unwrap(response) as { urls: string[] };
-    return result.urls;
+
+    try {
+      const response = await api.post('/upload/images', formData, {
+        timeout: 120000, // 120 seconds for multiple files
+      });
+
+      const result = unwrap(response) as { urls: string[] };
+
+      if (!result.urls || !Array.isArray(result.urls)) {
+        throw new Error('Unexpected response format from upload endpoint');
+      }
+
+      return result.urls;
+    } catch (error) {
+      const errorResponse = (error as {
+        response?: { status?: number; data?: { message?: string } };
+        message?: string;
+      })?.response;
+
+      if (errorResponse?.data?.message) {
+        throw new Error(errorResponse.data.message);
+      }
+
+      throw error instanceof Error
+        ? error
+        : new Error('Failed to upload images');
+    }
   },
 };
 

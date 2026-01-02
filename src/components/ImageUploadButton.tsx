@@ -11,6 +11,18 @@ interface ImageUploadButtonProps {
   disabled?: boolean;
 }
 
+interface ErrorResponse {
+  response?: {
+    status?: number;
+    statusText?: string;
+    data?: {
+      message?: string | string[];
+      error?: string;
+    };
+  };
+  message?: string;
+}
+
 export default function ImageUploadButton({ 
   onUploadComplete, 
   className = '',
@@ -50,7 +62,7 @@ export default function ImageUploadButton({
       console.error('Image upload error:', error);
       
       // Extract error message from response
-      const errorResponse = (error as any)?.response;
+      const errorResponse = (error as ErrorResponse)?.response;
       let errorMessage = 'فشل رفع الصورة';
       
       if (errorResponse) {
@@ -71,8 +83,8 @@ export default function ImageUploadButton({
         } else if (errorResponse.status === 400) {
           errorMessage = 'طلب غير صحيح. يرجى التحقق من الملف';
         }
-      } else if ((error as any)?.message) {
-        errorMessage = (error as any).message;
+      } else if ((error as ErrorResponse)?.message) {
+        errorMessage = (error as ErrorResponse).message || errorMessage;
       }
       
       console.error('Error details:', {
