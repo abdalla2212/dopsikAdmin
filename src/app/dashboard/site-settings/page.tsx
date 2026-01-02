@@ -21,6 +21,7 @@ import {
 import { toastError, toastSuccess } from '@/lib/toast';
 import { dialog } from '@/lib/dialog';
 import AddSectionDialog from '@/components/AddSectionDialog';
+import ImageUploadButton from '@/components/ImageUploadButton';
 
 type PageSection = {
   id: string;
@@ -1459,26 +1460,44 @@ export default function SiteSettingsPage() {
                 <label className="block text-sm font-medium text-gray-700 mb-1">
                   OG Image URL
                 </label>
-                <input
-                  type="text"
-                  value={currentPage?.seo?.ogImage || ''}
-                  onChange={(e) => {
-                    if (!currentPage) return;
-                    setSettings((prev) => ({
-                      ...prev,
-                      pages: prev.pages.map((p) =>
-                        p.route === currentPage.route
-                          ? {
-                              ...p,
-                              seo: { ...(p.seo || {}), ogImage: e.target.value },
-                            }
-                          : p,
-                      ),
-                    }));
-                  }}
-                  className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm text-gray-900"
-                  placeholder="https://example.com/og-image.jpg"
-                />
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={currentPage?.seo?.ogImage || ''}
+                    onChange={(e) => {
+                      if (!currentPage) return;
+                      setSettings((prev) => ({
+                        ...prev,
+                        pages: prev.pages.map((p) =>
+                          p.route === currentPage.route
+                            ? {
+                                ...p,
+                                seo: { ...(p.seo || {}), ogImage: e.target.value },
+                              }
+                            : p,
+                        ),
+                      }));
+                    }}
+                    className="flex-1 w-full border border-gray-300 rounded-md px-3 py-2 text-sm text-gray-900"
+                    placeholder="https://example.com/og-image.jpg"
+                  />
+                  <ImageUploadButton
+                    onUploadComplete={(url) => {
+                      if (!currentPage) return;
+                      setSettings((prev) => ({
+                        ...prev,
+                        pages: prev.pages.map((p) =>
+                          p.route === currentPage.route
+                            ? {
+                                ...p,
+                                seo: { ...(p.seo || {}), ogImage: url },
+                              }
+                            : p,
+                        ),
+                      }));
+                    }}
+                  />
+                </div>
               </div>
 
               <div>

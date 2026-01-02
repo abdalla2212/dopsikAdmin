@@ -7,6 +7,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { toastError, toastSuccess } from '@/lib/toast';
+import ImageUploadButton from '@/components/ImageUploadButton';
 
 const storySchema = z.object({
   type: z.string().min(1, 'Type is required'),
@@ -167,12 +168,26 @@ export default function StoryFormPage() {
           </div>
           <div className="sm:col-span-2">
             <label className="block text-sm font-medium text-gray-700">Media URL *</label>
-            <input {...register('mediaUrl')} type="url" className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-gray-900" />
+            <div className="flex gap-2">
+              <input {...register('mediaUrl')} type="url" className="flex-1 mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-gray-900" />
+              <div className="mt-1">
+                <ImageUploadButton
+                  onUploadComplete={(url) => setValue('mediaUrl', url)}
+                />
+              </div>
+            </div>
             {errors.mediaUrl && <p className="mt-1 text-sm text-red-600">{errors.mediaUrl.message}</p>}
           </div>
           <div className="sm:col-span-2">
             <label className="block text-sm font-medium text-gray-700">Thumbnail URL</label>
-            <input {...register('thumbnail')} type="url" className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-gray-900" />
+            <div className="flex gap-2">
+              <input {...register('thumbnail')} type="url" className="flex-1 mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 text-gray-900" />
+              <div className="mt-1">
+                <ImageUploadButton
+                  onUploadComplete={(url) => setValue('thumbnail', url)}
+                />
+              </div>
+            </div>
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700">Title</label>

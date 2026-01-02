@@ -9,6 +9,7 @@ import { z } from 'zod';
 import Image from 'next/image';
 import { ChevronDown, ChevronUp, X, Plus } from 'lucide-react';
 import { toastError, toastSuccess } from '@/lib/toast';
+import ImageUploadButton from '@/components/ImageUploadButton';
 
 const multilingualTextSchema = z.object({
   en: z.string().min(1, 'English text is required'),
@@ -319,11 +320,18 @@ export default function ClientFormPage() {
             
             <div>
               <label className="block text-sm font-medium text-gray-700">Logo URL *</label>
-              <input 
-                {...register('logo')} 
-                type="url" 
-                className="mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-indigo-500 text-gray-900" 
-              />
+              <div className="flex gap-2">
+                <input 
+                  {...register('logo')} 
+                  type="url" 
+                  className="flex-1 mt-1 block w-full rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-indigo-500 text-gray-900" 
+                />
+                <div className="mt-1">
+                  <ImageUploadButton
+                    onUploadComplete={(url) => setValue('logo', url)}
+                  />
+                </div>
+              </div>
               {errors.logo && <p className="mt-1 text-sm text-red-600">{errors.logo.message}</p>}
             </div>
             

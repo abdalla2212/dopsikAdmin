@@ -291,3 +291,31 @@ export const siteSettingsService = {
 // Users API - Re-export from separate file for Turbopack compatibility
 export { usersService } from './users.service';
 
+// Upload API
+export const uploadService = {
+  uploadImage: async (file: File): Promise<string> => {
+    const formData = new FormData();
+    formData.append('file', file);
+    const response = await api.post('/upload/image', formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+    });
+    const result = unwrap(response) as { url: string };
+    return result.url;
+  },
+  uploadImages: async (files: File[]): Promise<string[]> => {
+    const formData = new FormData();
+    files.forEach((file) => {
+      formData.append('files', file);
+    });
+    const response = await api.post('/upload/images', formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+    });
+    const result = unwrap(response) as { urls: string[] };
+    return result.urls;
+  },
+};
+
