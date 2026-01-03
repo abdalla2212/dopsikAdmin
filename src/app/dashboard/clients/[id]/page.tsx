@@ -6,7 +6,7 @@ import { clientsService } from '@/lib/api-services';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import Image from 'next/image';
+import SmartImage from '@/components/SmartImage';
 import { ChevronDown, ChevronUp, X, Plus } from 'lucide-react';
 import { toastError, toastSuccess } from '@/lib/toast';
 import ImageUploadButton from '@/components/ImageUploadButton';
@@ -446,7 +446,7 @@ export default function ClientFormPage() {
                             className="w-full flex items-center gap-3 p-3 border border-gray-200 rounded-lg hover:bg-white hover:border-indigo-300 transition-colors text-left"
                           >
                             <div className="relative h-12 w-12 shrink-0">
-                              <Image
+                              <SmartImage
                                 src={project.image}
                                 alt={project.name}
                                 fill
@@ -495,7 +495,7 @@ export default function ClientFormPage() {
                         >
                           <div className="flex items-center gap-4">
                             <div className="relative h-16 w-16 shrink-0">
-                              <Image
+                              <SmartImage
                                 src={project.image}
                                 alt={project.name}
                                 fill
@@ -561,7 +561,7 @@ export default function ClientFormPage() {
                                         {feature.media?.slice(0, 4).map((media, mediaIndex) => (
                                           <div key={mediaIndex} className="relative h-16 w-full">
                                             {media.type === 'image' || media.type === 'gallery' ? (
-                                              <Image
+                                              <SmartImage
                                                 src={media.url}
                                                 alt={`${feature.category} ${mediaIndex + 1}`}
                                                 fill

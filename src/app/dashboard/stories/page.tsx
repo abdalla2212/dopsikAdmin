@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import Image from 'next/image';
+import SmartImage from '@/components/SmartImage';
 import { storiesService, servicesService } from '@/lib/api-services';
 import { Plus, Edit, Trash2 } from 'lucide-react';
 import Link from 'next/link';
@@ -130,7 +130,7 @@ export default function StoriesPage() {
                     <td className="px-6 py-4 whitespace-nowrap">
                       {story.thumbnail ? (
                         <div className="relative h-12 w-12">
-                          <Image
+                          <SmartImage
                             src={story.thumbnail}
                             alt={typeof story.title === 'string' ? story.title : 'Story thumbnail'}
                             fill
