@@ -46,7 +46,7 @@ export default function SmartImage({ src, ...props }: SmartImageProps) {
             left: 0,
             width: '100%',
             height: '100%',
-            objectFit: props.objectFit || 'cover',
+            objectFit: (props.objectFit as React.CSSProperties['objectFit']) || 'cover',
             ...props.style,
           }}
         />
