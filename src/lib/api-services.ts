@@ -73,7 +73,10 @@ export const clientsService = {
     return unwrap(response);
   },
   getProjects: async (id: string) => {
-    const response = await api.get(`/clients/${id}/projects`);
+    // Request all projects including unpublished ones for admin dashboard
+    const response = await api.get(`/clients/${id}/projects`, { 
+      params: { includeUnpublished: 'true' } 
+    });
     return unwrap(response);
   },
   create: async (data: Record<string, unknown>) => {
@@ -96,7 +99,7 @@ export const teamService = {
     return unwrap(response);
   },
   getById: async (id: string) => {
-    const response = await api.get(`/team/${id}`);
+    const response = await api.get(`/team/${id}`, { params: { raw: 'true' } });
     return unwrap(response);
   },
   create: async (data: Record<string, unknown>) => {
@@ -126,7 +129,7 @@ export const blogService = {
     return unwrap(response);
   },
   getById: async (id: string) => {
-    const response = await api.get(`/blog/${id}`);
+    const response = await api.get(`/blog/${id}`, { params: { raw: 'true' } });
     return unwrap(response);
   },
   getBySlug: async (slug: string) => {
@@ -182,7 +185,7 @@ export const servicesService = {
     return unwrap(response);
   },
   getById: async (id: string) => {
-    const response = await api.get(`/services/${id}`);
+    const response = await api.get(`/services/${id}`, { params: { raw: 'true' } });
     return unwrap(response);
   },
   getProjects: async (id: string) => {
@@ -232,7 +235,7 @@ export const faqService = {
     return unwrap(response);
   },
   getById: async (id: string) => {
-    const response = await api.get(`/faq/${id}`);
+    const response = await api.get(`/faq/${id}`, { params: { raw: 'true' } });
     return unwrap(response);
   },
   create: async (data: Record<string, unknown>) => {

@@ -148,6 +148,14 @@ export default function TinyMCEEditor({ value, onChange, height = 600, apiKey: p
           image_dimensions: false,
           // Only fetch dimensions for actual image URLs
           image_prepend_url: '',
+          // Allow all image sources
+          image_uploadtab: true,
+          // Enable image resizing
+          image_resize: true,
+          // Allow external images
+          allow_script_urls: true,
+          // Convert URLs to relative/absolute
+          convert_urls: false,
           // Enable image URL insertion via file picker
           file_picker_callback: (callback: (url: string, meta?: { alt?: string }) => void, _value: string, meta: { filetype?: string }) => {
             if (meta.filetype === 'image') {

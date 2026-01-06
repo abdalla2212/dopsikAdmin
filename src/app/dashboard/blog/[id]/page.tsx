@@ -57,10 +57,12 @@ export default function BlogFormPage() {
     defaultValues: {
       isPublished: false,
       readTime: '5 minutes',
+      images: [],
     },
   });
 
   const content = watch('content');
+  const images = watch('images') || [];
 
   useEffect(() => {
     fetchCategories();
@@ -96,11 +98,51 @@ export default function BlogFormPage() {
         setValue('excerpt', { en: blog.excerpt, ar: blog.excerpt });
       }
       
-      if (typeof blog.content === 'object' && blog.content !== null && ('en' in blog.content || 'ar' in blog.content)) {
-        setValue('content', blog.content as { en: string; ar: string });
-      } else if (typeof blog.content === 'string') {
-        setValue('content', { en: blog.content, ar: blog.content });
+      // Handle images first
+      let imagesArray: Array<{ url: string; description?: string }> = [];
+      if (blog.images && Array.isArray(blog.images) && blog.images.length > 0) {
+        imagesArray = blog.images;
+      } else {
+        // Fallback to old image fields if images array is not available
+        if (blog.image) imagesArray.push({ url: blog.image, description: '' });
+        if (blog.image2) imagesArray.push({ url: blog.image2, description: '' });
+        if (blog.image3) imagesArray.push({ url: blog.image3, description: '' });
       }
+      setValue('images', imagesArray);
+
+      // Handle content and inject images if they exist
+      let contentEn = '';
+      let contentAr = '';
+      
+      if (typeof blog.content === 'object' && blog.content !== null) {
+        contentEn = blog.content.en || '';
+        contentAr = blog.content.ar || '';
+      } else if (typeof blog.content === 'string') {
+        contentEn = blog.content;
+        contentAr = blog.content;
+      }
+
+      // Inject images into content if they exist and are not already in content
+      if (imagesArray.length > 0) {
+        const imagesHTML = imagesArray.map(img => 
+          `<img src="${img.url}" alt="${img.description || ''}" style="max-width: 100%; height: auto; margin: 10px 0;" />`
+        ).join('');
+        
+        // Only add images if they're not already in the content
+        if (contentEn && !contentEn.includes('<img')) {
+          contentEn = imagesHTML + contentEn;
+        } else if (!contentEn) {
+          contentEn = imagesHTML;
+        }
+        
+        if (contentAr && !contentAr.includes('<img')) {
+          contentAr = imagesHTML + contentAr;
+        } else if (!contentAr) {
+          contentAr = imagesHTML;
+        }
+      }
+
+      setValue('content', { en: contentEn, ar: contentAr });
       setValue('category', blog.category || '');
       setValue('date', blog.date ? new Date(blog.date).toISOString().split('T')[0] : '');
       setValue('readTime', blog.readTime || '5 minutes');
