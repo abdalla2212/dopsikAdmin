@@ -28,7 +28,8 @@ export const projectsService = {
     return unwrap(response);
   },
   getById: async (id: string) => {
-    const response = await api.get(`/projects/${id}`);
+    // Request raw data to get full multilingual objects for editing
+    const response = await api.get(`/projects/${id}`, { params: { raw: 'true' } });
     return unwrap(response);
   },
   getCategories: async () => {
@@ -62,11 +63,13 @@ export const projectsService = {
 // Clients API
 export const clientsService = {
   getAll: async () => {
-    const response = await api.get('/clients');
+    // Use Arabic as the default language for the admin dashboard listing
+    const response = await api.get('/clients', { params: { lang: 'ar' } });
     return unwrap(response);
   },
   getById: async (id: string) => {
-    const response = await api.get(`/clients/${id}`);
+    // Request raw data to get full multilingual objects for editing
+    const response = await api.get(`/clients/${id}`, { params: { raw: 'true' } });
     return unwrap(response);
   },
   getProjects: async (id: string) => {

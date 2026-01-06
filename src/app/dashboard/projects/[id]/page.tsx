@@ -10,25 +10,13 @@ import { Plus, Trash2, X } from 'lucide-react';
 import { toastError, toastSuccess } from '@/lib/toast';
 import ImageUploadButton from '@/components/ImageUploadButton';
 
-// القيم الصالحة للـ feature categories
-const VALID_FEATURE_CATEGORIES = [
-  'Creative Design',
-  'Motion Graphics',
-  'Video Branding',
-  'Social Management',
-  'Interior - Luxury Living',
-  'UI/UX design',
-];
-
 const multilingualTextSchema = z.object({
   en: z.string().min(1, 'English text is required'),
   ar: z.string().min(1, 'Arabic text is required'),
 });
 
 const projectFeatureSchema = z.object({
-  category: z.enum([VALID_FEATURE_CATEGORIES[0], ...VALID_FEATURE_CATEGORIES.slice(1)] as [string, ...string[]], {
-    message: 'Category must be one of the valid feature categories',
-  }),
+  category: z.string().min(1, 'Category is required'),
   type: z.enum(['image', 'video']),
   count: z.number().min(1, 'Count must be at least 1'),
   mediaUrls: z.array(z.string().url('Must be a valid URL')),
@@ -46,7 +34,6 @@ const projectSchema = z.object({
   date: z.string().min(1, 'Date is required'),
   country: z.string().min(1, 'Country is required'),
   team: z.array(z.string()).optional(),
-  specializations: z.array(z.string()).optional(),
   features: z.array(projectFeatureSchema).optional(),
   isPublished: z.boolean().optional(),
   order: z.number().min(0).optional(),
@@ -70,7 +57,6 @@ interface Service {
   category: string;
 }
 
-const SPECIALIZATION_OPTIONS: string[] = [];
 
 export default function ProjectFormPage() {
   const router = useRouter();
@@ -83,10 +69,6 @@ export default function ProjectFormPage() {
   const [loadingData, setLoadingData] = useState(true);
   const [teamMembers, setTeamMembers] = useState<TeamMember[]>([]);
   const [services, setServices] = useState<Service[]>([]);
-  const [customSpecializations, setCustomSpecializations] = useState<string[]>([]);
-  const [newSpecializationInput, setNewSpecializationInput] = useState('');
-  const [showNewSpecializationInput, setShowNewSpecializationInput] = useState(false);
-  const [showTeamPositions, setShowTeamPositions] = useState(false);
 
   const {
     register,
@@ -100,7 +82,6 @@ export default function ProjectFormPage() {
     defaultValues: {
       services: [],
       team: [],
-      specializations: [],
       features: [],
       isPublished: true,
       order: 0,
@@ -219,16 +200,6 @@ export default function ProjectFormPage() {
         }
       });
 
-      // استخراج التخصصات المخصصة من البيانات المحملة
-      // بما أن SPECIALIZATION_OPTIONS فارغة الآن، كل التخصصات تعتبر مخصصة
-      // نحفظ جميع التخصصات في customSpecializations حتى تظهر في Category
-      if (project.specializations && Array.isArray(project.specializations) && project.specializations.length > 0) {
-        // استخدام setTimeout لضمان تحديث state بعد setValue
-        const specs = project.specializations as string[];
-        setTimeout(() => {
-          setCustomSpecializations([...new Set(specs)]);
-        }, 100);
-      }
     } catch (error) {
       console.error('Error fetching project:', error);
       toastError('فشل تحميل المشروع');
@@ -280,7 +251,6 @@ export default function ProjectFormPage() {
         ...(data.subtitle && (data.subtitle.en?.trim() || data.subtitle.ar?.trim()) && { subtitle: data.subtitle }),
         // Only include optional arrays if they have values
         ...(data.services && data.services.length > 0 && { services: data.services }),
-        ...(data.specializations && data.specializations.length > 0 && { specializations: data.specializations }),
         ...(transformedFeatures.length > 0 && { features: transformedFeatures }),
         // Optional boolean and number fields
         ...(data.isPublished !== undefined && { isPublished: data.isPublished }),
@@ -369,61 +339,17 @@ export default function ProjectFormPage() {
     }
   };
 
-  const handleSpecializationToggle = (spec: string) => {
-    const currentSpecs = watch('specializations') || [];
-    const newSpecs = currentSpecs.includes(spec)
-      ? currentSpecs.filter((s) => s !== spec)
-      : [...currentSpecs, spec];
-    setValue('specializations', newSpecs);
-  };
-
-  const handleAddCustomSpecialization = () => {
-    const trimmed = newSpecializationInput.trim();
-    if (trimmed && !allSpecializations.includes(trimmed)) {
-      const updatedCustomSpecs = [...customSpecializations, trimmed];
-      setCustomSpecializations(updatedCustomSpecs);
-      // إضافة التخصص تلقائياً للقائمة المختارة
-      const currentSpecs = watch('specializations') || [];
-      setValue('specializations', [...currentSpecs, trimmed]);
-      setNewSpecializationInput('');
-      setShowNewSpecializationInput(false);
-    }
-  };
-
-  const handleAddFromTeamPosition = (position: string) => {
-    if (position && !allSpecializations.includes(position)) {
-      const updatedCustomSpecs = [...customSpecializations, position];
-      setCustomSpecializations(updatedCustomSpecs);
-      // إضافة التخصص تلقائياً للقائمة المختارة
-      const currentSpecs = watch('specializations') || [];
-      setValue('specializations', [...currentSpecs, position]);
-      setShowTeamPositions(false);
-    }
-  };
-
-  const handleRemoveCustomSpecialization = (spec: string) => {
-    const updatedCustomSpecs = customSpecializations.filter(s => s !== spec);
-    setCustomSpecializations(updatedCustomSpecs);
-    // إزالة من القائمة المختارة أيضاً
-    const currentSpecs = watch('specializations') || [];
-    setValue('specializations', currentSpecs.filter(s => s !== spec));
-  };
-
-  // دمج التخصصات الثابتة مع المضافة ديناميكياً
-  const allSpecializations = useMemo(() => {
-    return [...SPECIALIZATION_OPTIONS, ...customSpecializations];
-  }, [customSpecializations]);
-
-  // دمج Categories الصالحة (من الـ enum في الـ backend)
+  // استخراج فئات الـ Services للاستخدام في Project Features
   const allFeatureCategories = useMemo(() => {
-    // استخدام القيم الصالحة من الـ enum فقط
-    return [...VALID_FEATURE_CATEGORIES];
-  }, []);
-
-  // استخراج positions فريدة من Team members
-  const uniqueTeamPositions = Array.from(
-    new Set(teamMembers.map(member => member.position).filter(Boolean))
-  ).filter(position => !allSpecializations.includes(position));
+    // استخراج فئات فريدة من الـ Services
+    const categories = new Set<string>();
+    services.forEach((service) => {
+      if (service.category && service.category.trim()) {
+        categories.add(service.category);
+      }
+    });
+    return Array.from(categories).sort();
+  }, [services]);
 
   if (loading || loadingData) {
     return (
@@ -633,132 +559,6 @@ export default function ProjectFormPage() {
               />
               <label className="ml-2 block text-sm text-gray-700">Published</label>
             </div>
-          </div>
-        </div>
-
-        {/* Specializations Section */}
-        <div className="bg-white shadow rounded-lg p-6 space-y-4">
-          <h2 className="text-xl font-semibold text-gray-900 border-b pb-2">Specializations</h2>
-          <p className="text-sm text-gray-600">Select the specializations used in this project</p>
-          
-          {/* القائمة الثابتة + المضافة */}
-          <div className="flex flex-wrap gap-2">
-            {allSpecializations.map((spec) => {
-              const isSelected = watch('specializations')?.includes(spec);
-              const isCustom = customSpecializations.includes(spec);
-              return (
-                <div key={spec} className="relative inline-flex">
-                  <button
-                    type="button"
-                    onClick={() => handleSpecializationToggle(spec)}
-                    className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${
-                      isSelected
-                        ? 'bg-indigo-600 text-white'
-                        : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                    }`}
-                  >
-                    {spec}
-                  </button>
-                  {isCustom && (
-                    <button
-                      type="button"
-                      onClick={() => handleRemoveCustomSpecialization(spec)}
-                      className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-1 hover:bg-red-600"
-                      title="Remove"
-                    >
-                      <X className="h-3 w-3" />
-                    </button>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-
-          {/* أزرار الإضافة */}
-          <div className="flex gap-2 flex-wrap">
-            {!showNewSpecializationInput && !showTeamPositions && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => setShowNewSpecializationInput(true)}
-                  className="inline-flex items-center px-4 py-2 border border-gray-300 rounded-md text-sm font-medium text-gray-700 bg-white hover:bg-gray-50"
-                >
-                  <Plus className="h-4 w-4 mr-2" />
-                  Add Custom Specialization
-                </button>
-                {uniqueTeamPositions.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setShowTeamPositions(true)}
-                    className="inline-flex items-center px-4 py-2 border border-gray-300 rounded-md text-sm font-medium text-gray-700 bg-white hover:bg-gray-50"
-                  >
-                    <Plus className="h-4 w-4 mr-2" />
-                    Add from Team Positions
-                  </button>
-                )}
-              </>
-            )}
-
-            {/* إدخال تخصص جديد يدوياً */}
-            {showNewSpecializationInput && (
-              <div className="flex gap-2 w-full">
-                <input
-                  type="text"
-                  value={newSpecializationInput}
-                  onChange={(e) => setNewSpecializationInput(e.target.value)}
-                  onKeyPress={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
-                      handleAddCustomSpecialization();
-                    }
-                  }}
-                  placeholder="Enter new specialization"
-                  className="flex-1 rounded-md border border-gray-300 px-3 py-2 shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-indigo-500"
-                />
-                <button
-                  type="button"
-                  onClick={handleAddCustomSpecialization}
-                  className="px-4 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700"
-                >
-                  Add
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowNewSpecializationInput(false);
-                    setNewSpecializationInput('');
-                  }}
-                  className="px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50"
-                >
-                  Cancel
-                </button>
-              </div>
-            )}
-
-            {/* اختيار من Team Positions */}
-            {showTeamPositions && (
-              <div className="w-full space-y-2">
-                <div className="flex flex-wrap gap-2">
-                  {uniqueTeamPositions.map((position) => (
-                    <button
-                      key={position}
-                      type="button"
-                      onClick={() => handleAddFromTeamPosition(position)}
-                      className="px-4 py-2 bg-blue-100 text-blue-700 rounded-md text-sm font-medium hover:bg-blue-200"
-                    >
-                      {position}
-                    </button>
-                  ))}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setShowTeamPositions(false)}
-                  className="px-4 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50 text-sm"
-                >
-                  Cancel
-                </button>
-              </div>
-            )}
           </div>
         </div>
 
